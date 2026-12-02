@@ -1,0 +1,203 @@
+<div class="container product-detail-page">
+
+  <!-- Loading State -->
+  <div class="loading-state" *ngIf="isLoading" style="text-align: center; padding: 5rem 1rem;">
+    <div class="loading-spinner" style="display: inline-block; width: 44px; height: 44px; border: 4px solid #f1f5f9; border-top: 4px solid var(--primary-color, #4F46E5); border-radius: 50%; animation: spin 0.8s linear infinite;"></div>
+    <h2 style="margin-top: 1.25rem; font-size: 1.15rem; color: var(--text-dark, #1e293b);">Ürün Detayı Yükleniyor...</h2>
+    <p style="color: var(--text-muted, #94a3b8); font-size: 0.9rem;">Veritabanından ürün bilgileri getiriliyor.</p>
+  </div>
+
+  <!-- Error State -->
+  <div class="error-state" *ngIf="!isLoading && errorMessage" style="text-align: center; padding: 5rem 1rem;">
+    <div style="font-size: 3rem; margin-bottom: 1rem;">⚠️</div>
+    <h2 style="font-size: 1.3rem; color: #ef4444; margin-bottom: 0.5rem;">{{ errorMessage }}</h2>
+    <p style="color: var(--text-muted, #94a3b8); margin-bottom: 1.5rem;">İstediğiniz ürün mevcut olmayabilir veya silinmiş olabilir.</p>
+    <button (click)="goBack()" class="back-to-products-btn" style="padding: 0.65rem 1.5rem; background: var(--primary-color, #4F46E5); color: #fff; border: none; border-radius: 8px; font-weight: 600; cursor: pointer;">
+      Ürün Listesine Dön
+    </button>
+  </div>
+
+  <!-- Product Main Content -->
+  <ng-container *ngIf="!isLoading && product">
+    <!-- Breadcrumb -->
+    <nav class="breadcrumb">
+      <a routerLink="/" class="breadcrumb-link">Ana Sayfa</a>
+      <span class="breadcrumb-sep">/</span>
+      <a routerLink="/products" class="breadcrumb-link">Ürünler</a>
+      <span class="breadcrumb-sep">/</span>
+      <a [routerLink]="['/products']" [queryParams]="{ category: product.category }" class="breadcrumb-link">{{ product.category }}</a>
+      <span class="breadcrumb-sep">/</span>
+      <span class="breadcrumb-current">{{ product.name }}</span>
+    </nav>
+
+    <!-- Product Main Section -->
+    <div class="product-main">
+      <!-- Left: Image Gallery -->
+      <div class="product-gallery">
+        <div class="main-image-wrapper">
+          <img [src]="getSelectedImageUrl()" [alt]="product.name" class="main-image">
+          <span class="badge badge-new" *ngIf="product.isNew">YENİ</span>
+          <span class="badge badge-discount" *ngIf="product.oldPrice && product.oldPrice > product.price">
+            %{{ ((product.oldPrice - product.price) / product.oldPrice * 100) | number:'1.0-0' }} İNDİRİM
+          </span>
+        </div>
+
+        <!-- Thumbnails -->
+        <div class="thumbnail-list" *ngIf="product.images && product.images.length > 1">
+          <div 
+            class="thumbnail" 
+            *ngFor="let img of product.images; let i = index" 
+            [class.active]="i === selectedImageIndex"
+            (click)="selectedImageIndex = i">
+            <img [src]="img" [alt]="product.name + ' - Görsel ' + (i + 1)">
+          </div>
+        </div>
+      </div>
+
+      <!-- Right: Product Info -->
+      <div class="product-info">
+        <div class="product-meta-header" style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 0.5rem;">
+          <span class="product-category-label">{{ product.category }}</span>
+          <span class="product-brand-tag" *ngIf="product.brand" style="font-size: 0.85rem; font-weight: 700; color: var(--primary-color, #4F46E5); background: #EEF2FF; padding: 0.2rem 0.6rem; border-radius: 6px;">
+            {{ product.brand }}
+          </span>
+        </div>
+
+        <h1 class="product-title">{{ product.name }}</h1>
+
+        <!-- Rating & Brand -->
+        <div class="product-rating-row">
+          <div class="stars">
+            <svg *ngFor="let s of getStars(product.rating)" xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="#facc15" stroke="#facc15" stroke-width="2"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"></polygon></svg>
+            <svg *ngFor="let s of getEmptyStars(product.rating)" xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#cbd5e1" stroke-width="2"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"></polygon></svg>
+          </div>
+          <span class="rating-text">{{ product.rating | number:'1.1-1' }}</span>
+          <span class="review-count">({{ product.reviews }} Değerlendirme)</span>
+        </div>
+
+        <!-- Price -->
+        <div class="price-section">
+          <span class="old-price" *ngIf="product.oldPrice && product.oldPrice > product.price">{{ product.oldPrice | currency:'TRY':'symbol-narrow':'1.0-0' }}</span>
+          <span class="current-price">{{ product.price | currency:'TRY':'symbol-narrow':'1.0-0' }}</span>
+          <span class="discount-tag" *ngIf="product.oldPrice && product.oldPrice > product.price">
+            %{{ ((product.oldPrice - product.price) / product.oldPrice * 100) | number:'1.0-0' }} kazanç
+          </span>
+        </div>
+
+        <!-- Color & Details Pill Row -->
+        <div class="attributes-quick-row" *ngIf="product.color || product.gender" style="display: flex; gap: 0.75rem; margin-top: 1rem; margin-bottom: 0.5rem; flex-wrap: wrap;">
+          <div *ngIf="product.color" style="font-size: 0.85rem; background: #f8fafc; border: 1px solid #e2e8f0; padding: 0.35rem 0.75rem; border-radius: 6px;">
+            <strong style="color: var(--text-dark, #1e293b);">Renk:</strong> {{ product.color }}
+          </div>
+          <div *ngIf="product.gender" style="font-size: 0.85rem; background: #f8fafc; border: 1px solid #e2e8f0; padding: 0.35rem 0.75rem; border-radius: 6px;">
+            <strong style="color: var(--text-dark, #1e293b);">Cinsiyet:</strong> {{ product.gender === 'female' ? 'Kadın' : product.gender === 'male' ? 'Erkek' : product.gender }}
+          </div>
+        </div>
+
+        <hr class="divider">
+
+        <!-- Short Info Benefits -->
+        <div class="short-info">
+          <div class="info-item">
+            <div class="icon-wrapper">
+              <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 12h14"/><path d="M12 5v14"/></svg>
+            </div>
+            <div class="info-text">
+              <strong>Stokta Mevcut</strong>
+              <span>Hızlı teslimat avantajı</span>
+            </div>
+          </div>
+          <div class="info-item">
+            <div class="icon-wrapper">
+              <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="1" y="3" width="15" height="13"/><polygon points="16 8 20 8 23 11 23 16 16 16 16 8"/><circle cx="5.5" cy="18.5" r="2.5"/><circle cx="18.5" cy="18.5" r="2.5"/></svg>
+            </div>
+            <div class="info-text">
+              <strong>Ücretsiz Kargo</strong>
+              <span>150₺ üzeri siparişlerde bedava</span>
+            </div>
+          </div>
+          <div class="info-item">
+            <div class="icon-wrapper">
+              <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg>
+            </div>
+            <div class="info-text">
+              <strong>Kolay İade</strong>
+              <span>15 gün içinde koşulsuz iade</span>
+            </div>
+          </div>
+        </div>
+
+        <hr class="divider">
+
+        <!-- Quantity & Add to Cart -->
+        <div class="purchase-row">
+          <div class="quantity-selector">
+            <button class="qty-btn" (click)="decreaseQuantity()" aria-label="Adet Azalt">−</button>
+            <span class="qty-value">{{ quantity }}</span>
+            <button class="qty-btn" (click)="increaseQuantity()" aria-label="Adet Artır">+</button>
+          </div>
+          <button class="add-to-cart-btn-lg">
+            <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="9" cy="21" r="1"/><circle cx="20" cy="21" r="1"/><path d="M1 1h4l2.68 13.39a2 2 0 0 0 2 1.61h9.72a2 2 0 0 0 2-1.61L23 6H6"/></svg>
+            Sepete Ekle
+          </button>
+          <button class="fav-btn" title="Favorilere Ekle" aria-label="Favorilere ekle">
+            <svg xmlns="http://www.w3.org/2000/svg" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"/></svg>
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Tabs: Description / Specs / Reviews -->
+    <div class="product-tabs">
+      <div class="tab-headers">
+        <button class="tab-btn" [class.active]="activeTab === 'description'" (click)="setTab('description')">Ürün Açıklaması</button>
+        <button class="tab-btn" [class.active]="activeTab === 'specs'" (click)="setTab('specs')">
+          Teknik Özellikler 
+          <span *ngIf="getAttributeEntries().length > 0" style="font-size: 0.75rem; background: #e0e7ff; color: #4338ca; padding: 0.15rem 0.45rem; border-radius: 10px; margin-left: 0.35rem;">
+            {{ getAttributeEntries().length }}
+          </span>
+        </button>
+        <button class="tab-btn" [class.active]="activeTab === 'reviews'" (click)="setTab('reviews')">
+          Değerlendirmeler (0)
+        </button>
+      </div>
+
+      <div class="tab-content">
+        <!-- Description Tab -->
+        <div *ngIf="activeTab === 'description'" class="tab-panel">
+          <p><strong>{{ product.name }}</strong>, yüksek kalite standartlarına uygun olarak üretilmiş modern ve kullanışlı bir üründür.</p>
+          <p *ngIf="product.brand">Marka: <strong>{{ product.brand }}</strong></p>
+          <p *ngIf="product.color">Renk Seçeneği: <strong>{{ product.color }}</strong></p>
+          <p>Orijinal ve faturalı ürün güvencesiyle sunulmaktadır. Günlük kullanım için ideal, dayanıklı ve konforlu tasarıma sahiptir.</p>
+        </div>
+
+        <!-- Specs Tab -->
+        <div *ngIf="activeTab === 'specs'" class="tab-panel">
+          <table class="specs-table">
+            <tbody>
+              <tr><td>Kategori</td><td>{{ product.category }}</td></tr>
+              <tr *ngIf="product.brand"><td>Marka</td><td>{{ product.brand }}</td></tr>
+              <tr *ngIf="product.color"><td>Renk</td><td>{{ product.color }}</td></tr>
+              <tr *ngIf="product.gender"><td>Cinsiyet</td><td>{{ product.gender }}</td></tr>
+              <tr *ngFor="let attr of getAttributeEntries()">
+                <td>{{ attr.key }}</td>
+                <td>{{ attr.value }}</td>
+              </tr>
+              <tr><td>Kargo Bilgisi</td><td>1-3 iş günü içerisinde kargoya teslim edilir.</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <!-- Reviews Tab (Empty per user request) -->
+        <div *ngIf="activeTab === 'reviews'" class="tab-panel">
+          <div class="empty-reviews-state" style="text-align: center; padding: 3rem 1rem; background-color: #f8fafc; border-radius: 12px; border: 1px dashed #cbd5e1;">
+            <div style="font-size: 2.5rem; margin-bottom: 0.75rem;">💬</div>
+            <h3 style="font-size: 1.1rem; color: var(--text-dark, #1e293b); margin-bottom: 0.35rem;">Henüz Değerlendirme Bulunmuyor</h3>
+            <p style="color: var(--text-muted, #94a3b8); font-size: 0.9rem; margin: 0;">Bu ürün için henüz bir kullanıcı yorumu yapılmamıştır.</p>
+          </div>
+        </div>
+      </div>
+    </div>
+  </ng-container>
+
+</div>

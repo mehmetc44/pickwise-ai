@@ -1,0 +1,37 @@
+@Catalog.API_HostAddress = http://localhost:5205
+
+### 1. Servis Durumu
+GET {{Catalog.API_HostAddress}}/
+Accept: application/json
+
+### 2. Kategoriler (Popüler)
+GET {{Catalog.API_HostAddress}}/categories/popular
+Accept: application/json
+
+### 3. Tüm Kategoriler (Ağaç / Hiyerarşi)
+GET {{Catalog.API_HostAddress}}/categories
+Accept: application/json
+
+### 4. Ürünler (Sayfalı - Varsayılan 20 ürün, Sayfa 1)
+GET {{Catalog.API_HostAddress}}/products?page=1&pageSize=20
+Accept: application/json
+
+### 5. Ürünler (Kategori Filtreli)
+GET {{Catalog.API_HostAddress}}/products?category=Giyim&page=1&pageSize=20
+Accept: application/json
+
+### 6. Ürünler (Arama Filtreli)
+GET {{Catalog.API_HostAddress}}/products?q=ayakkabı&page=1&pageSize=20
+Accept: application/json
+
+### 7. Ürünler (Fiyata Göre Artan Sıralama)
+GET {{Catalog.API_HostAddress}}/products?sortBy=price-asc&page=1&pageSize=20
+Accept: application/json
+
+### 8. Ürünler (Puana Göre Azalan Sıralama)
+GET {{Catalog.API_HostAddress}}/products?sortBy=rating&page=1&pageSize=20
+Accept: application/json
+
+### 9. Tekil Ürün Detayı
+GET {{Catalog.API_HostAddress}}/products/1
+Accept: application/json

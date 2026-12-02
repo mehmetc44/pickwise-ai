@@ -1,0 +1,20 @@
+<section class="popular-categories-section">
+  <div class="section-header">
+    <h2 class="section-title">Popüler Kategoriler</h2>
+  </div>
+  
+  <div class="stories-container">
+    <div 
+      class="story-item" 
+      *ngFor="let category of categories"
+      [routerLink]="['/products']"
+      [queryParams]="{ category: category.name }"
+      style="cursor: pointer;"
+    >
+      <div class="story-ring">
+        <img [src]="category.imageUrl" [alt]="category.name" class="story-image" (error)="category.imageUrl = 'https://images.unsplash.com/photo-1472851294608-062f824d29cc?q=80&w=300&auto=format&fit=crop'">
+      </div>
+      <span class="story-name">{{ category.name }}</span>
+    </div>
+  </div>
+</section>

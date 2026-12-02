@@ -10,5 +10,14 @@ wheels/
 .venv 
 Lab/
 shared/ai-models/
+archive/shared/ai-models/
 .langgraph_api/
-Archieve/
+archive/
+
+# .NET & Angular
+bin/
+obj/
+*.user
+.vs/
+node_modules/
+.angular/
