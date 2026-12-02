@@ -21,3 +21,4 @@ obj/
 .vs/
 node_modules/
 .angular/
+models/
