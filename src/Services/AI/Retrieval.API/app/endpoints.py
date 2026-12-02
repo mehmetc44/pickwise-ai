@@ -4,6 +4,7 @@ from typing import List
 
 import torch
 from fastapi import APIRouter, HTTPException, status
+from fastapi.responses import RedirectResponse
 
 from app.config import settings
 from app.schemas import EmbedRequest, HealthResponse, InfoResponse, RerankItem, RerankRequest
@@ -12,6 +13,12 @@ from app.services import embedder_service, reranker_service
 log = logging.getLogger("retrieval.endpoints")
 
 router = APIRouter()
+
+
+@router.get("/", include_in_schema=False)
+def root():
+    """Aspire Dashboard'dan linke tıklandığında doğrudan Swagger UI'yı açar."""
+    return RedirectResponse(url="/docs")
 
 
 @router.post(

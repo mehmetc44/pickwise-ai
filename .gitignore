@@ -11,6 +11,8 @@ wheels/
 Lab/
 shared/ai-models/
 archive/shared/ai-models/
+models/*
+!models/README.md
 .langgraph_api/
 archive/
 
@@ -20,5 +22,4 @@ obj/
 *.user
 .vs/
 node_modules/
-.angular/
-models/
+.angular/*

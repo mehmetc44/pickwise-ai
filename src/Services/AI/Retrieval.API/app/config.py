@@ -9,7 +9,7 @@ os.environ.setdefault("TRANSFORMERS_OFFLINE", "1")
 
 # src/Services/AI/Retrieval.API dizinini baz al
 _BASE_DIR = Path(__file__).resolve().parent.parent
-_SHARED_AI_MODELS = _BASE_DIR.parents[3] / "shared" / "ai-models"
+_MODELS_ROOT = _BASE_DIR.parents[3] / "models"
 
 
 def _resolve_model_dir(raw_dir: str, fallback_subdir: str) -> str:
@@ -18,7 +18,7 @@ def _resolve_model_dir(raw_dir: str, fallback_subdir: str) -> str:
         candidate = (_BASE_DIR / candidate).resolve()
     if candidate.exists():
         return str(candidate)
-    return str((_SHARED_AI_MODELS / fallback_subdir).resolve())
+    return str((_MODELS_ROOT / fallback_subdir).resolve())
 
 
 class Settings(BaseSettings):
@@ -26,9 +26,9 @@ class Settings(BaseSettings):
 
     port: int = 8000
     embed_model_id: str = "Trendyol/TY-ecomm-embed-multilingual-base-v1.2.0"
-    embed_model_dir: str = str(_SHARED_AI_MODELS / "embeddings")
+    embed_model_dir: str = str(_MODELS_ROOT / "embeddings")
     rerank_model_id: str = "Trendyol/TY-ecomm-asure-relevance"
-    rerank_model_dir: str = str(_SHARED_AI_MODELS / "rerankers")
+    rerank_model_dir: str = str(_MODELS_ROOT / "rerankers")
     device: str = "cuda" if torch.cuda.is_available() else "cpu"
     embed_dtype: str = "float16" if torch.cuda.is_available() else "float32"
     max_batch: int = 64

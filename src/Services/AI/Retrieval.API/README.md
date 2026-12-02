@@ -7,8 +7,13 @@ Bi-Encoder (`Trendyol/TY-ecomm-embed-multilingual-base-v1.2.0`) ve Cross-Encoder
 ```text
 app/
 ├── main.py                        # Uygulama giriş noktası (lifespan + router)
-├── endpoints.py                   # HTTP uçları (/embed, /rerank, /health, /info)
-├── schemas.py                     # Request / Response DTO modelleri
+├── endpoints.py                   # HTTP uçları (/, /embed, /rerank, /health, /info)
+├── schemas/                       # Request / Response DTO modelleri (her sınıf ayrı dosyada)
+│   ├── embed_request.py
+│   ├── rerank_request.py
+│   ├── rerank_item.py
+│   ├── health_response.py
+│   └── info_response.py
 ├── config.py                      # .env ayarları
 └── services/
     ├── embedder_service.py        # Bi-Encoder yükleme ve vektör üretimi
@@ -16,6 +21,8 @@ app/
 ```
 
 ## Uçlar (Endpoints)
+
+- **`GET /`** → Doğrudan **Swagger UI** (`/docs`) arayüzüne yönlendirir.
 
 ### `POST /embed`
 ```json
