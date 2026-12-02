@@ -8,7 +8,7 @@ wheels/
 .env
 # Virtual environments
 .venv 
-Lab/
+**/.cache_embeddings.npz
 shared/ai-models/
 archive/shared/ai-models/
 models/*

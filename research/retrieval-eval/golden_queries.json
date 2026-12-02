@@ -1,0 +1,204 @@
+[
+  {
+    "query": "yüksek bel cigarette kumaş pantolon",
+    "expected_ids": [
+      "4158808",
+      "4158777",
+      "4158793"
+    ]
+  },
+  {
+    "query": "kruvaze yaka tüvit blazer ceket",
+    "expected_ids": [
+      "4158715",
+      "4159236"
+    ]
+  },
+  {
+    "query": "üç iplik şardonlu fermuarlı kapüşonlu sweatshirt",
+    "expected_ids": [
+      "4172285",
+      "4155770",
+      "4155927",
+      "4230023",
+      "4155929",
+      "4218740"
+    ]
+  },
+  {
+    "query": "krokodil görünümlü suni deri midi kalem etek",
+    "expected_ids": [
+      "4234041"
+    ]
+  },
+  {
+    "query": "fitilli kadife kışlık erkek şişme mont",
+    "expected_ids": [
+      "4143321"
+    ]
+  },
+  {
+    "query": "kaşkorse v yaka uzun kollu tişört",
+    "expected_ids": [
+      "4156170",
+      "4190548"
+    ]
+  },
+  {
+    "query": "yün karışımlı düğmeli triko hırka",
+    "expected_ids": [
+      "4144518",
+      "4144503",
+      "4159165",
+      "4167904",
+      "4142693",
+      "4161100"
+    ]
+  },
+  {
+    "query": "ofiste blazer altına giyilecek şık siyah gömlek",
+    "expected_ids": [
+      "4205076",
+      "4239953",
+      "4191856",
+      "4215083",
+      "4191829"
+    ]
+  },
+  {
+    "query": "akşam davetinde giyilecek uzun siyah abiye elbise",
+    "expected_ids": [
+      "3966350",
+      "3925192",
+      "3699940",
+      "4135670",
+      "4019276",
+      "4045338",
+      "4102956",
+      "3943022",
+      "4112661",
+      "4136661",
+      "4157409",
+      "4104279",
+      "4153790",
+      "4185076",
+      "4183338",
+      "4211832",
+      "4103118",
+      "4179069"
+    ]
+  },
+  {
+    "query": "yazlık günlük kullanım için rahat mini kot şort etek",
+    "expected_ids": [
+      "4140816",
+      "4087002",
+      "4197527",
+      "4154080",
+      "4166268",
+      "4230875",
+      "4158357",
+      "3907908",
+      "4211834",
+      "4211835",
+      "4204189"
+    ]
+  },
+  {
+    "query": "iş toplantısı için resmi yüksek bel kumaş pantolon",
+    "expected_ids": [
+      "4158808",
+      "4197276",
+      "4219726",
+      "4158777"
+    ]
+  },
+  {
+    "query": "kışın sıcak tutacak erkek kaşe dış giyim",
+    "expected_ids": [
+      "4237640",
+      "4158544",
+      "4120633",
+      "4189805",
+      "4137570",
+      "4243998",
+      "4240977",
+      "4158129",
+      "4162810",
+      "4162745",
+      "3758946",
+      "4243781"
+    ]
+  },
+  {
+    "query": "günlük sokak stili için bol kesim erkek kot pantolon",
+    "expected_ids": [
+      "4186149",
+      "4158271",
+      "4239226",
+      "4239161",
+      "4220684",
+      "4158258",
+      "4226311",
+      "4238089"
+    ]
+  },
+  {
+    "query": "omuzda taşınabilecek büyük günlük kadın çantası",
+    "expected_ids": [
+      "4220564",
+      "4238565",
+      "4220628",
+      "4220568",
+      "4220354"
+    ]
+  },
+  {
+    "query": "kolsuz uzun davet elbisesi",
+    "expected_ids": [
+      "4102956",
+      "3928571",
+      "4181414",
+      "4157328",
+      "4221787",
+      "4236185",
+      "4173161",
+      "4170892",
+      "4223295",
+      "4153003",
+      "4156718",
+      "4028916",
+      "4153790",
+      "4157426",
+      "4136661",
+      "4185076",
+      "4235737",
+      "4212720",
+      "4104279",
+      "4210127",
+      "4234973",
+      "4181387",
+      "4211548",
+      "3804447",
+      "4184604",
+      "4205513",
+      "4157409",
+      "4158848",
+      "4182410",
+      "4197673",
+      "4186664",
+      "4091617",
+      "4173116"
+    ]
+  },
+  {
+    "query": "süet görünümlü omuz çantası",
+    "expected_ids": [
+      "4185957",
+      "4234601",
+      "4185954",
+      "4188450",
+      "4220628"
+    ]
+  }
+]
