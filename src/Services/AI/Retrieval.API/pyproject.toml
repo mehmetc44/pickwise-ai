@@ -1,7 +1,7 @@
 [project]
-name = "embedding-service"
+name = "retrieval-service"
 version = "0.1.0"
-description = "Text -> embedding service (TEI-compatible /embed contract)"
+description = "TEI-compatible Embedding & Cross-Encoder Reranking Service"
 requires-python = ">=3.12,<3.13"
 dependencies = [
     "fastapi>=0.115",

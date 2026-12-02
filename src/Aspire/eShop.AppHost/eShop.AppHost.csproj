@@ -13,8 +13,6 @@
 
   <ItemGroup>
     <ProjectReference Include="..\..\Services\Catalog\Catalog.API\Catalog.API.csproj" />
-    <ProjectReference Include="..\..\Services\Stock.API\Stock.API.csproj" />
-    <ProjectReference Include="..\..\Services\Payment.API\Payment.API.csproj" />
     <ProjectReference Include="..\..\ApiGateway\ApiGateway.csproj" />
   </ItemGroup>
 
