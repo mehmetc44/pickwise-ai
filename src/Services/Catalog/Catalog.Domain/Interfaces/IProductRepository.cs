@@ -4,14 +4,42 @@ using Catalog.Domain.Entities;
 
 public interface IProductRepository
 {
-    Task<Product?> GetByIdAsync(int id, CancellationToken cancellationToken = default);
+    Task<ProductModel?> GetByIdAsync(string id, CancellationToken cancellationToken = default);
 
-    Task<(IReadOnlyList<Product> Items, IReadOnlyDictionary<int, string> CategoryNames, long TotalCount)> GetProductsAsync(
+    Task<(IReadOnlyList<ProductModel> Items, long TotalCount)> GetProductsAsync(
         int pageIndex,
         int pageSize,
         string? category = null,
         int? categoryId = null,
+        string? gender = null,
+        string? color = null,
+        string? size = null,
+        decimal? minPrice = null,
+        decimal? maxPrice = null,
         string? searchTerm = null,
         string? sortBy = null,
+        CancellationToken cancellationToken = default);
+
+    Task<(IReadOnlySet<string> AllowedModelIds, IReadOnlyList<(string ModelGroupId, double Similarity)> VectorRanked)>
+        SearchVectorCandidatesAsync(
+            float[] queryVector,
+            int topK,
+            string? gender = null,
+            string? category = null,
+            int? categoryId = null,
+            string? color = null,
+            string? size = null,
+            decimal? minPrice = null,
+            decimal? maxPrice = null,
+            CancellationToken cancellationToken = default);
+
+    Task<IReadOnlyList<string>> SearchKeywordCandidatesAsync(
+        string query,
+        IReadOnlySet<string> allowedModelIds,
+        int topK,
+        CancellationToken cancellationToken = default);
+
+    Task<IReadOnlyDictionary<string, ProductModel>> GetModelsByIdsAsync(
+        IReadOnlyList<string> modelGroupIds,
         CancellationToken cancellationToken = default);
 }

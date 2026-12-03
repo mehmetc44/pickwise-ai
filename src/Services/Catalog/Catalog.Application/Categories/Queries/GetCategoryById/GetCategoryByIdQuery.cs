@@ -28,25 +28,21 @@ public class GetCategoryByIdQueryHandler : IRequestHandler<GetCategoryByIdQuery,
         var subCategoryDtos = subCategories.Select(c => new CategoryDto(
             c.Id,
             c.Name,
+            c.Slug,
             c.ParentId,
             c.Level,
             c.FullPath,
-            c.IsLeaf,
-            c.ImageUrl,
-            c.IconUrl,
-            c.IconSvg
+            c.IsLeaf
         )).ToList();
 
         return new CategoryDto(
             category.Id,
             category.Name,
+            category.Slug,
             category.ParentId,
             category.Level,
             category.FullPath,
             category.IsLeaf,
-            category.ImageUrl,
-            category.IconUrl,
-            category.IconSvg,
             subCategoryDtos
         );
     }

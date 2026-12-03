@@ -17,7 +17,6 @@ public class GetCategoriesQueryHandler : IRequestHandler<GetCategoriesQuery, Lis
 
     public async Task<List<CategoryDto>> Handle(GetCategoriesQuery request, CancellationToken cancellationToken)
     {
-        // 1. Tüm kategorileri çekip Level <= 3 olanları hafızada ağaca dönüştür
         var all = await _categoryRepository.GetAllCategoriesAsync(cancellationToken);
         var relevant = all.Where(c => c.Level <= 3).ToList();
 
@@ -48,13 +47,11 @@ public class GetCategoriesQueryHandler : IRequestHandler<GetCategoriesQuery, Lis
                             .Select(l3 => new CategoryDto(
                                 l3.Id,
                                 l3.Name,
+                                l3.Slug,
                                 l3.ParentId,
                                 l3.Level,
                                 l3.FullPath,
-                                l3.IsLeaf,
-                                l3.ImageUrl,
-                                l3.IconUrl,
-                                l3.IconSvg
+                                l3.IsLeaf
                             ))
                             .ToList();
                     }
@@ -62,13 +59,11 @@ public class GetCategoriesQueryHandler : IRequestHandler<GetCategoriesQuery, Lis
                     level2Dtos.Add(new CategoryDto(
                         l2.Id,
                         l2.Name,
+                        l2.Slug,
                         l2.ParentId,
                         l2.Level,
                         l2.FullPath,
                         l2.IsLeaf,
-                        l2.ImageUrl,
-                        l2.IconUrl,
-                        l2.IconSvg,
                         level3Dtos
                     ));
                 }
@@ -77,13 +72,11 @@ public class GetCategoriesQueryHandler : IRequestHandler<GetCategoriesQuery, Lis
             result.Add(new CategoryDto(
                 root.Id,
                 root.Name,
+                root.Slug,
                 root.ParentId,
                 root.Level,
                 root.FullPath,
                 root.IsLeaf,
-                root.ImageUrl,
-                root.IconUrl,
-                root.IconSvg,
                 level2Dtos
             ));
         }

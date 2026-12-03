@@ -22,13 +22,11 @@ public class GetSubCategoriesQueryHandler : IRequestHandler<GetSubCategoriesQuer
         return children.Select(c => new CategoryDto(
             c.Id,
             c.Name,
+            c.Slug,
             c.ParentId,
             c.Level,
             c.FullPath,
-            c.IsLeaf,
-            c.ImageUrl,
-            c.IconUrl,
-            c.IconSvg
+            c.IsLeaf
         )).ToList();
     }
 }

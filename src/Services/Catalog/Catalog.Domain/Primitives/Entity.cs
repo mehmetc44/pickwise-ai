@@ -1,8 +1,8 @@
 namespace Catalog.Domain.Primitives;
 
 /// <summary>
-/// Tüm entity'lerin türediği temel sınıf.
-/// Domain Event'leri toplar ve id yönetimini sağlar.
+/// Base class for all entities.
+/// Collects Domain Events and manages entity identity.
 /// </summary>
 public abstract class Entity<TId>
 {
@@ -13,7 +13,7 @@ public abstract class Entity<TId>
         Id = id;
     }
 
-    // EF Core için parametresiz constructor
+    // Parameterless constructor for EF Core
     protected Entity() { }
 
     public TId Id { get; private set; }

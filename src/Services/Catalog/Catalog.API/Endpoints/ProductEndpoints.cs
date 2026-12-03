@@ -3,6 +3,7 @@ namespace Catalog.API.Endpoints;
 using Catalog.Application.Common.DTOs;
 using Catalog.Application.Products.Queries.GetProductById;
 using Catalog.Application.Products.Queries.GetProducts;
+using Catalog.Application.Products.Queries.SearchProducts;
 using MediatR;
 
 public static class ProductEndpoints
@@ -12,15 +13,46 @@ public static class ProductEndpoints
         var group = app.MapGroup("/products")
             .WithTags("Products");
 
-        // 1. Ürünleri sayfalı ve filtrelenmiş olarak getir (Varsayılan 20 ürün)
+        // 1. Hybrid search (Hard SQL filters + pgvector + Turkish FTS/RRF + Retrieval.API Cross-Encoder)
+        group.MapPost("/search", async (
+            SearchProductsRequest request,
+            ISender sender,
+            CancellationToken ct = default) =>
+        {
+            var query = new SearchProductsQuery(
+                Query: request.Query,
+                Limit: request.Limit,
+                Gender: request.Gender,
+                Category: request.Category,
+                CategoryId: request.CategoryId,
+                Color: request.Color,
+                Size: request.Size,
+                MinPrice: request.MinPrice,
+                MaxPrice: request.MaxPrice,
+                SearchMode: request.SearchMode,
+                UseReranker: request.UseReranker
+            );
+
+            var result = await sender.Send(query, ct);
+            return Results.Ok(result);
+        })
+        .WithName("SearchProducts")
+        .WithSummary("Bi-Encoder, Türkçe FTS (RRF) ve Cross-Encoder Reranker ile hibrit ürün araması yapar.");
+
+        // 2. Get paginated and filtered product models (default 20 models)
         group.MapGet("/", async (
-            ISender sender, 
-            int? page = 1, 
-            int? pageSize = 20, 
-            string? category = null, 
-            int? categoryId = null, 
-            string? q = null, 
-            string? sortBy = null, 
+            ISender sender,
+            int? page = 1,
+            int? pageSize = 20,
+            string? category = null,
+            int? categoryId = null,
+            string? gender = null,
+            string? color = null,
+            string? size = null,
+            decimal? minPrice = null,
+            decimal? maxPrice = null,
+            string? q = null,
+            string? sortBy = null,
             CancellationToken ct = default) =>
         {
             var query = new GetProductsQuery(
@@ -28,6 +60,11 @@ public static class ProductEndpoints
                 PageSize: pageSize ?? 20,
                 Category: category,
                 CategoryId: categoryId,
+                Gender: gender,
+                Color: color,
+                Size: size,
+                MinPrice: minPrice,
+                MaxPrice: maxPrice,
                 SearchTerm: q,
                 SortBy: sortBy
             );
@@ -36,18 +73,18 @@ public static class ProductEndpoints
             return Results.Ok(result);
         })
         .WithName("GetProducts")
-        .WithSummary("Ürünleri 20'şerli sayfalı, filtreli (kategori, arama) ve sıralı olarak listeler.");
+        .WithSummary("Ürün modellerini varyantlarıyla birlikte sayfalı, filtreli ve sıralı listeler.");
 
-        // 2. Tekil ürün detayı
-        group.MapGet("/{id:int}", async (int id, ISender sender, CancellationToken ct = default) =>
+        // 3. Get single product/model details (accepts product_id or model_group_id)
+        group.MapGet("/{id}", async (string id, ISender sender, CancellationToken ct = default) =>
         {
             var result = await sender.Send(new GetProductByIdQuery(id), ct);
-            return result is not null 
-                ? Results.Ok(result) 
-                : Results.NotFound(new { message = $"Product with ID {id} not found." });
+            return result is not null
+                ? Results.Ok(result)
+                : Results.NotFound(new { message = $"Product '{id}' not found." });
         })
         .WithName("GetProductById")
-        .WithSummary("ID'ye göre ürün detayını getirir.");
+        .WithSummary("ProductId veya ModelGroupId ile ürün modelini ve tüm renk/beden varyantlarını getirir.");
 
         return app;
     }

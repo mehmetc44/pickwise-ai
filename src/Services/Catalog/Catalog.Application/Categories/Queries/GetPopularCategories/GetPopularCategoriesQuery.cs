@@ -10,19 +10,16 @@ public class GetPopularCategoriesQueryHandler : IRequestHandler<GetPopularCatego
 {
     private readonly ICategoryRepository _categoryRepository;
 
-    // UI'daki popüler hikayeler için öncelikli gösterilecek ana kategori isimleri
-    private static readonly string[] PriorityCategories = 
+    private static readonly string[] PriorityCategories =
     {
-        "Elektronik",
-        "Giyim",
-        "Spor&Outdoor",
-        "Kozmetik & Kişisel Bakım",
-        "Kitap",
-        "Anne & Bebek & Çocuk",
-        "Süpermarket",
-        "Ev ve Mobilya",
-        "Ayakkabı",
-        "Aksesuar"
+        "Elbise",
+        "Abiye Elbise",
+        "Tişört",
+        "Bluz",
+        "Etek",
+        "Mont",
+        "Çanta",
+        "Koton Jeans"
     };
 
     public GetPopularCategoriesQueryHandler(ICategoryRepository categoryRepository)
@@ -32,27 +29,26 @@ public class GetPopularCategoriesQueryHandler : IRequestHandler<GetPopularCatego
 
     public async Task<List<CategoryDto>> Handle(GetPopularCategoriesQuery request, CancellationToken cancellationToken)
     {
-        var roots = await _categoryRepository.GetRootCategoriesAsync(cancellationToken);
-
+        var all = await _categoryRepository.GetAllCategoriesAsync(cancellationToken);
+        var leaves = all.Where(c => c.Level == 3).ToList();
         var popularList = new List<CategoryDto>();
+        var seenNames = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
 
-        // 1. Öncelikli kategorileri sırayla bulup ekle
         foreach (var name in PriorityCategories)
         {
-            var matched = roots.FirstOrDefault(r => r.Name.Equals(name, StringComparison.OrdinalIgnoreCase) ||
-                                                    r.Name.Contains(name, StringComparison.OrdinalIgnoreCase));
-            if (matched is not null && popularList.All(p => p.Id != matched.Id))
+            var matched = leaves.FirstOrDefault(r =>
+                r.Name.Equals(name, StringComparison.OrdinalIgnoreCase));
+
+            if (matched is not null && seenNames.Add(matched.Name))
             {
                 popularList.Add(new CategoryDto(
                     matched.Id,
                     matched.Name,
+                    matched.Slug,
                     matched.ParentId,
                     matched.Level,
                     matched.FullPath,
-                    matched.IsLeaf,
-                    matched.ImageUrl,
-                    matched.IconUrl,
-                    matched.IconSvg
+                    matched.IsLeaf
                 ));
             }
 
@@ -62,23 +58,20 @@ public class GetPopularCategoriesQueryHandler : IRequestHandler<GetPopularCatego
             }
         }
 
-        // 2. Eğer limit dolmadıysa kalan kök kategorilerden tamamla
         if (popularList.Count < request.Limit)
         {
-            foreach (var root in roots)
+            foreach (var leaf in leaves)
             {
-                if (popularList.All(p => p.Id != root.Id))
+                if (seenNames.Add(leaf.Name))
                 {
                     popularList.Add(new CategoryDto(
-                        root.Id,
-                        root.Name,
-                        root.ParentId,
-                        root.Level,
-                        root.FullPath,
-                        root.IsLeaf,
-                        root.ImageUrl,
-                        root.IconUrl,
-                        root.IconSvg
+                        leaf.Id,
+                        leaf.Name,
+                        leaf.Slug,
+                        leaf.ParentId,
+                        leaf.Level,
+                        leaf.FullPath,
+                        leaf.IsLeaf
                     ));
                 }
 

@@ -1,11 +1,13 @@
 using Catalog.API.Endpoints;
 using Catalog.Application;
+using Catalog.Application.Common.Interfaces;
 using Catalog.Infrastructure;
 using Catalog.Infrastructure.Data;
+using Catalog.Infrastructure.Services;
 using DotNetEnv;
 using Microsoft.EntityFrameworkCore;
 
-// .env dosyasındaki ortam değişkenlerini (ConnectionStrings vb.) yükler
+// Load environment variables (ConnectionStrings, etc.) from .env
 Env.TraversePath().Load();
 
 var builder = WebApplication.CreateBuilder(args);
@@ -22,11 +24,18 @@ builder.AddNpgsqlDbContext<CatalogDbContext>("catalog-db", configureDbContextOpt
     });
 });
 
-// Clean Architecture: Application & Infrastructure Katmanları
+// Clean Architecture: Application & Infrastructure layers
 builder.Services.AddApplicationServices();
 builder.Services.AddInfrastructureServices();
 
-// CORS Politikası (UI ve Gateway erişimleri için)
+// AI Retrieval service (via Aspire Service Discovery: retrieval-api)
+builder.Services.AddHttpClient<IRetrievalClient, RetrievalHttpClient>(client =>
+{
+    client.BaseAddress = new Uri("http+https://retrieval-api");
+    client.Timeout = TimeSpan.FromSeconds(120);
+});
+
+// CORS policy (for UI and API Gateway access)
 builder.Services.AddCors(options =>
 {
     options.AddDefaultPolicy(policy =>
@@ -50,16 +59,16 @@ if (app.Environment.IsDevelopment())
 
 app.UseCors();
 
-// Health check endpoint'leri: /health ve /alive
+// Health check endpoints: /health and /alive
 app.MapDefaultEndpoints();
 
-// Kök Endpoint
+// Root endpoint
 app.MapGet("/", () => Results.Ok(new { service = "Catalog API", status = "running", version = "1.0.0" }));
 
-// Kategori Minimal API Endpoint'leri
+// Category Minimal API endpoints
 app.MapCategoryEndpoints();
 
-// Ürün Minimal API Endpoint'leri
+// Product Minimal API endpoints
 app.MapProductEndpoints();
 
 app.Run();

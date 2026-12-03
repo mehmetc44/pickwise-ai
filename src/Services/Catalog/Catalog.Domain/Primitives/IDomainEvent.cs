@@ -1,7 +1,7 @@
 namespace Catalog.Domain.Primitives;
 
 /// <summary>
-/// Tüm Domain Event'lerin uygulaması gereken marker interface.
-/// MediatR bu interface üzerinden event'leri yakalar.
+/// Marker interface implemented by all Domain Events.
+/// MediatR dispatches events through this interface.
 /// </summary>
 public interface IDomainEvent;

@@ -1,9 +1,13 @@
 namespace Catalog.Infrastructure.Repositories;
 
+using System.Data;
+using System.Globalization;
+using System.Text;
 using Catalog.Domain.Entities;
 using Catalog.Domain.Interfaces;
 using Catalog.Infrastructure.Data;
 using Microsoft.EntityFrameworkCore;
+using Npgsql;
 
 public class ProductRepository : IProductRepository
 {
@@ -14,79 +18,313 @@ public class ProductRepository : IProductRepository
         _context = context;
     }
 
-    public async Task<Product?> GetByIdAsync(int id, CancellationToken cancellationToken = default)
+    public async Task<ProductModel?> GetByIdAsync(string id, CancellationToken cancellationToken = default)
     {
-        return await _context.Products
+        return await _context.ProductModels
             .AsNoTracking()
-            .FirstOrDefaultAsync(p => p.Id == id, cancellationToken);
+            .Include(m => m.Category)
+            .Include(m => m.Variants)
+            .FirstOrDefaultAsync(
+                m => m.ModelGroupId == id ||
+                     m.RepresentativeProductId == id ||
+                     m.Variants.Any(v => v.ProductId == id),
+                cancellationToken);
     }
 
-    public async Task<(IReadOnlyList<Product> Items, IReadOnlyDictionary<int, string> CategoryNames, long TotalCount)> GetProductsAsync(
+    public async Task<(IReadOnlyList<ProductModel> Items, long TotalCount)> GetProductsAsync(
         int pageIndex,
         int pageSize,
         string? category = null,
         int? categoryId = null,
+        string? gender = null,
+        string? color = null,
+        string? size = null,
+        decimal? minPrice = null,
+        decimal? maxPrice = null,
         string? searchTerm = null,
         string? sortBy = null,
         CancellationToken cancellationToken = default)
     {
-        var query = from p in _context.Products.AsNoTracking()
-                    join c in _context.Categories.AsNoTracking() on p.CategoryId equals c.Id into cats
-                    from cat in cats.DefaultIfEmpty()
-                    select new { Product = p, Category = cat };
+        var query = _context.ProductModels
+            .AsNoTracking()
+            .Include(m => m.Category)
+            .Include(m => m.Variants)
+            .AsQueryable();
 
-        // 1. Kategori Filtresi
         if (categoryId.HasValue)
         {
-            query = query.Where(x => x.Product.CategoryId == categoryId.Value);
+            var catPath = await _context.Categories
+                .AsNoTracking()
+                .Where(c => c.Id == categoryId.Value)
+                .Select(c => c.FullPath)
+                .FirstOrDefaultAsync(cancellationToken);
+
+            if (!string.IsNullOrWhiteSpace(catPath))
+            {
+                query = query.Where(m => m.CategoryId == categoryId.Value ||
+                                         (m.CategoryPath != null && EF.Functions.ILike(m.CategoryPath, $"{catPath}%")));
+            }
+            else
+            {
+                query = query.Where(m => m.CategoryId == categoryId.Value);
+            }
         }
         else if (!string.IsNullOrWhiteSpace(category) && !category.Equals("all", StringComparison.OrdinalIgnoreCase))
         {
-            var trimmedCat = category.Trim();
-            query = query.Where(x => 
-                (x.Category != null && (
-                    EF.Functions.ILike(x.Category.Name, $"%{trimmedCat}%") || 
-                    EF.Functions.ILike(x.Category.FullPath, $"%{trimmedCat}%")
-                )) ||
-                EF.Functions.ILike(x.Product.Name, $"%{trimmedCat}%")
-            );
+            var c = category.Trim();
+            query = query.Where(m =>
+                (m.CategoryPath != null && EF.Functions.ILike(m.CategoryPath, $"%{c}%")) ||
+                EF.Functions.ILike(m.Name, $"%{c}%"));
         }
 
-        // 2. Arama Kelimesi Filtresi (isim veya marka içinde)
+        if (!string.IsNullOrWhiteSpace(gender))
+        {
+            var g = gender.Trim();
+            query = query.Where(m => m.Gender != null && EF.Functions.ILike(m.Gender, g));
+        }
+
+        if (!string.IsNullOrWhiteSpace(color))
+        {
+            var col = color.Trim();
+            query = query.Where(m => m.Variants.Any(v => v.Color != null && EF.Functions.ILike(v.Color, $"%{col}%")));
+        }
+
+        if (minPrice.HasValue)
+        {
+            query = query.Where(m => m.Variants.Any(v => v.Price >= minPrice.Value));
+        }
+
+        if (maxPrice.HasValue)
+        {
+            query = query.Where(m => m.Variants.Any(v => v.Price <= maxPrice.Value));
+        }
+
         if (!string.IsNullOrWhiteSpace(searchTerm))
         {
             var q = searchTerm.Trim();
-            query = query.Where(x =>
-                EF.Functions.ILike(x.Product.Name, $"%{q}%") ||
-                (x.Product.Brand != null && EF.Functions.ILike(x.Product.Brand, $"%{q}%")) ||
-                (x.Category != null && EF.Functions.ILike(x.Category.Name, $"%{q}%"))
-            );
+            query = query.Where(m =>
+                EF.Functions.ILike(m.Name, $"%{q}%") ||
+                (m.CategoryPath != null && EF.Functions.ILike(m.CategoryPath, $"%{q}%")) ||
+                (m.Description != null && EF.Functions.ILike(m.Description, $"%{q}%")));
         }
 
-        // 3. Sıralama
+        if (!string.IsNullOrWhiteSpace(size))
+        {
+            var matchingIds = await GetModelIdsBySizeAsync(size.Trim(), cancellationToken);
+            query = query.Where(m => matchingIds.Contains(m.ModelGroupId));
+        }
+
         query = sortBy switch
         {
-            "price-asc" => query.OrderBy(x => x.Product.Price != null ? x.Product.Price.Amount : 0),
-            "price-desc" => query.OrderByDescending(x => x.Product.Price != null ? x.Product.Price.Amount : 0),
-            "rating" => query.OrderByDescending(x => x.Product.Rating ?? 0),
-            "newest" => query.OrderByDescending(x => x.Product.Id),
-            _ => query.OrderBy(x => x.Product.Id)
+            "price-asc" => query.OrderBy(m => m.Variants.Min(v => v.Price) ?? decimal.MaxValue),
+            "price-desc" => query.OrderByDescending(m => m.Variants.Max(v => v.Price) ?? 0m),
+            "newest" => query.OrderByDescending(m => m.CreatedAt),
+            _ => query.OrderBy(m => m.ModelGroupId)
         };
 
         var totalCount = await query.LongCountAsync(cancellationToken);
-
-        var pagedRows = await query
+        var items = await query
             .Skip((pageIndex - 1) * pageSize)
             .Take(pageSize)
-            .Select(x => new { x.Product, CategoryName = x.Category != null ? x.Category.Name : "Genel" })
             .ToListAsync(cancellationToken);
 
-        var items = pagedRows.Select(x => x.Product).ToList();
-        var categoryNames = pagedRows
-            .Where(x => x.Product.CategoryId.HasValue)
-            .GroupBy(x => x.Product.CategoryId!.Value)
-            .ToDictionary(g => g.Key, g => g.First().CategoryName);
+        return (items, totalCount);
+    }
 
-        return (items, categoryNames, totalCount);
+    public async Task<(IReadOnlySet<string> AllowedModelIds, IReadOnlyList<(string ModelGroupId, double Similarity)> VectorRanked)>
+        SearchVectorCandidatesAsync(
+            float[] queryVector,
+            int topK,
+            string? gender = null,
+            string? category = null,
+            int? categoryId = null,
+            string? color = null,
+            string? size = null,
+            decimal? minPrice = null,
+            decimal? maxPrice = null,
+            CancellationToken cancellationToken = default)
+    {
+        var vectorLiteral = "[" + string.Join(",", queryVector.Select(x => x.ToString(CultureInfo.InvariantCulture))) + "]";
+
+        var whereParts = new List<string> { "pm.embedding IS NOT NULL" };
+        var parameters = new List<NpgsqlParameter> { new("vec", vectorLiteral) };
+
+        if (!string.IsNullOrWhiteSpace(gender))
+        {
+            whereParts.Add("pm.gender ILIKE @gender");
+            parameters.Add(new("gender", gender.Trim()));
+        }
+
+        if (categoryId.HasValue)
+        {
+            whereParts.Add("(pm.category_id = @catId OR EXISTS (SELECT 1 FROM categories c WHERE c.id = @catId AND pm.category_path ILIKE c.full_path || '%'))");
+            parameters.Add(new("catId", categoryId.Value));
+        }
+        else if (!string.IsNullOrWhiteSpace(category))
+        {
+            whereParts.Add("pm.category_path ILIKE @category");
+            parameters.Add(new("category", $"%{category.Trim()}%"));
+        }
+
+        var variantParts = new List<string>();
+        if (!string.IsNullOrWhiteSpace(color))
+        {
+            variantParts.Add("pv.color ILIKE @color");
+            parameters.Add(new("color", $"%{color.Trim()}%"));
+        }
+        if (!string.IsNullOrWhiteSpace(size))
+        {
+            variantParts.Add("EXISTS (SELECT 1 FROM jsonb_array_elements_text(pv.sizes) AS s WHERE LOWER(s) = LOWER(@size))");
+            parameters.Add(new("size", size.Trim()));
+        }
+        if (minPrice.HasValue)
+        {
+            variantParts.Add("pv.price >= @minPrice");
+            parameters.Add(new("minPrice", minPrice.Value));
+        }
+        if (maxPrice.HasValue)
+        {
+            variantParts.Add("pv.price <= @maxPrice");
+            parameters.Add(new("maxPrice", maxPrice.Value));
+        }
+
+        if (variantParts.Count > 0)
+        {
+            whereParts.Add($"EXISTS (SELECT 1 FROM product_variants pv WHERE pv.model_group_id = pm.model_group_id AND {string.Join(" AND ", variantParts)})");
+        }
+
+        var sql = $@"
+            SELECT pm.model_group_id,
+                   1 - (pm.embedding <=> @vec::vector) AS similarity
+            FROM product_models pm
+            WHERE {string.Join(" AND ", whereParts)}
+            ORDER BY pm.embedding <=> @vec::vector;";
+
+        var allowed = new HashSet<string>();
+        var ranked = new List<(string, double)>(topK);
+
+        await using var conn = await OpenConnectionAsync(cancellationToken);
+        await using var cmd = new NpgsqlCommand(sql, conn);
+        cmd.Parameters.AddRange(parameters.ToArray());
+
+        await using var reader = await cmd.ExecuteReaderAsync(cancellationToken);
+        while (await reader.ReadAsync(cancellationToken))
+        {
+            var mgid = reader.GetString(0);
+            var sim = reader.IsDBNull(1) ? 0.0 : reader.GetDouble(1);
+            allowed.Add(mgid);
+            if (ranked.Count < topK)
+            {
+                ranked.Add((mgid, sim));
+            }
+        }
+
+        return (allowed, ranked);
+    }
+
+    public async Task<IReadOnlyList<string>> SearchKeywordCandidatesAsync(
+        string query,
+        IReadOnlySet<string> allowedModelIds,
+        int topK,
+        CancellationToken cancellationToken = default)
+    {
+        if (allowedModelIds.Count == 0 || string.IsNullOrWhiteSpace(query))
+        {
+            return [];
+        }
+
+        var allowedArray = allowedModelIds.ToArray();
+        const string sql = @"
+            WITH q AS (
+                SELECT websearch_to_tsquery('turkish', @query) AS tsq
+            )
+            SELECT pm.model_group_id,
+                   ts_rank_cd(
+                       to_tsvector('turkish',
+                           COALESCE(pm.name, '') || ' ' ||
+                           COALESCE(pm.category_path, '') || ' ' ||
+                           COALESCE(pm.fabric, '') || ' ' ||
+                           COALESCE(pm.description, '')
+                       ),
+                       q.tsq
+                   ) AS rank_score
+            FROM product_models pm, q
+            WHERE pm.model_group_id = ANY(@allowed)
+              AND to_tsvector('turkish',
+                      COALESCE(pm.name, '') || ' ' ||
+                      COALESCE(pm.category_path, '') || ' ' ||
+                      COALESCE(pm.fabric, '') || ' ' ||
+                      COALESCE(pm.description, '')
+                  ) @@ q.tsq
+            ORDER BY rank_score DESC
+            LIMIT @topK;";
+
+        var results = new List<string>(topK);
+        await using var conn = await OpenConnectionAsync(cancellationToken);
+        await using var cmd = new NpgsqlCommand(sql, conn);
+        cmd.Parameters.AddWithValue("query", query.Trim());
+        cmd.Parameters.AddWithValue("allowed", allowedArray);
+        cmd.Parameters.AddWithValue("topK", topK);
+
+        await using var reader = await cmd.ExecuteReaderAsync(cancellationToken);
+        while (await reader.ReadAsync(cancellationToken))
+        {
+            results.Add(reader.GetString(0));
+        }
+
+        return results;
+    }
+
+    public async Task<IReadOnlyDictionary<string, ProductModel>> GetModelsByIdsAsync(
+        IReadOnlyList<string> modelGroupIds,
+        CancellationToken cancellationToken = default)
+    {
+        if (modelGroupIds.Count == 0)
+        {
+            return new Dictionary<string, ProductModel>();
+        }
+
+        var models = await _context.ProductModels
+            .AsNoTracking()
+            .Include(m => m.Category)
+            .Include(m => m.Variants)
+            .Where(m => modelGroupIds.Contains(m.ModelGroupId))
+            .ToListAsync(cancellationToken);
+
+        return models.ToDictionary(m => m.ModelGroupId);
+    }
+
+    private async Task<List<string>> GetModelIdsBySizeAsync(string size, CancellationToken cancellationToken)
+    {
+        const string sql = @"
+            SELECT DISTINCT model_group_id
+            FROM product_variants
+            WHERE EXISTS (
+                SELECT 1 FROM jsonb_array_elements_text(sizes) AS s WHERE LOWER(s) = LOWER(@size)
+            );";
+
+        var ids = new List<string>();
+        await using var conn = await OpenConnectionAsync(cancellationToken);
+        await using var cmd = new NpgsqlCommand(sql, conn);
+        cmd.Parameters.AddWithValue("size", size);
+
+        await using var reader = await cmd.ExecuteReaderAsync(cancellationToken);
+        while (await reader.ReadAsync(cancellationToken))
+        {
+            ids.Add(reader.GetString(0));
+        }
+        return ids;
+    }
+
+    private async Task<NpgsqlConnection> OpenConnectionAsync(CancellationToken cancellationToken)
+    {
+        var connString = _context.Database.GetConnectionString()
+            ?? throw new InvalidOperationException("CatalogDbContext bağlantı dizesi bulunamadı.");
+        var conn = new NpgsqlConnection(connString);
+        if (conn.State != ConnectionState.Open)
+        {
+            await conn.OpenAsync(cancellationToken);
+        }
+        return conn;
     }
 }

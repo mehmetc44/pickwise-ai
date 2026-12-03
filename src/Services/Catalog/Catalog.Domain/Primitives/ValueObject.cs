@@ -1,9 +1,9 @@
 namespace Catalog.Domain.Primitives;
 
 /// <summary>
-/// Value Object temel sınıfı.
-/// Eşitlik kimliğe değil, değerlere göre belirlenir.
-/// Örnek: Money(100, "TRY") == Money(100, "TRY") → true
+/// Base class for Value Objects.
+/// Equality is determined by values rather than identity.
+/// Example: Money(100, "TRY") == Money(100, "TRY") -> true
 /// </summary>
 public abstract class ValueObject
 {

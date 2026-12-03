@@ -3,12 +3,10 @@ namespace Catalog.Application.Common.DTOs;
 public record CategoryDto(
     int Id,
     string Name,
+    string Slug,
     int? ParentId,
     short Level,
     string FullPath,
-    bool? IsLeaf,
-    string? ImageUrl = null,
-    string? IconUrl = null,
-    string? IconSvg = null,
+    bool IsLeaf,
     List<CategoryDto>? SubCategories = null
 );

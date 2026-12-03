@@ -61,8 +61,28 @@ export class Header implements OnInit, OnDestroy {
     this.homeService.getAllCategories().subscribe({
       next: (data) => {
         this.categories = data;
-        // Navbar'da ilk 7 ana kategoriyi göster
-        this.navbarCategories = data.slice(0, 7);
+        // Navbar'da kök kategoriler (Kadın, Erkek) + popüler alt kategorileri göster
+        const preferredLeaves = ['Elbise', 'Abiye Elbise', 'Tişört', 'Bluz', 'Mont', 'Çanta'];
+        const allLeaves: Category[] = [];
+        for (const root of data) {
+          for (const l2 of root.subCategories ?? []) {
+            for (const l3 of l2.subCategories ?? []) {
+              allLeaves.push(l3);
+            }
+          }
+        }
+
+        const featuredLeaves: Category[] = [];
+        const seenNames = new Set(data.map(c => c.name.toLowerCase()));
+        for (const target of preferredLeaves) {
+          const match = allLeaves.find(c => c.name.toLowerCase() === target.toLowerCase());
+          if (match && !seenNames.has(match.name.toLowerCase())) {
+            featuredLeaves.push(match);
+            seenNames.add(match.name.toLowerCase());
+          }
+        }
+
+        this.navbarCategories = [...data, ...featuredLeaves].slice(0, 8);
         if (data.length > 0 && !this.activeRootCategory) {
           this.activeRootCategory = data[0];
         }

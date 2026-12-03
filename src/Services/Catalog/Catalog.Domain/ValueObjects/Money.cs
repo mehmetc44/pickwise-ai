@@ -7,7 +7,7 @@ public class Money : ValueObject
     public decimal Amount { get; }
     public string Currency { get; }
 
-    // EF Core için private constructor
+    // Private constructor for EF Core
     private Money() { }
 
     public Money(decimal amount, string currency)

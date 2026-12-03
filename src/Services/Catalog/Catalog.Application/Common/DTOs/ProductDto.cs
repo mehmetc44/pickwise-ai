@@ -1,20 +1,27 @@
 namespace Catalog.Application.Common.DTOs;
 
 public record ProductDto(
-    int Id,
+    string Id,
+    string ModelGroupId,
     string Name,
+    string? Brand,
+    string? Gender,
+    int? CategoryId,
     string Category,
+    string? CategoryPath,
+    string? Description,
+    string? Fabric,
+    Dictionary<string, string> Attributes,
+    string? Color,
+    List<string> Colors,
     decimal Price,
-    decimal? OldPrice,
-    decimal Rating,
-    int Reviews,
+    string Currency,
     string ImageUrl,
     List<string> Images,
-    bool IsNew,
-    string? Brand = null,
-    string? Color = null,
-    string? Gender = null,
-    int? CategoryId = null,
-    string? ProductUrl = null,
-    Dictionary<string, string>? Attributes = null
+    List<string> Sizes,
+    string? ProductUrl,
+    List<ProductVariantDto> Variants,
+    double? Similarity = null,
+    double? RrfScore = null,
+    double? RerankScore = null
 );

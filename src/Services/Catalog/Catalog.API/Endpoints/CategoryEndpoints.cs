@@ -10,11 +10,11 @@ public static class CategoryEndpoints
 {
     public static IEndpointRouteBuilder MapCategoryEndpoints(this IEndpointRouteBuilder app)
     {
-        // Hem /categories hem /api/categories isteklerini karşılamak için rotalar
+        // Routes for both /categories and /api/categories requests
         var group = app.MapGroup("/categories")
             .WithTags("Categories");
 
-        // 1. Kök kategorileri (ve opsiyonel olarak alt kategorilerini) getir
+        // 1. Get root categories (with optional subcategories)
         group.MapGet("/", async (ISender sender, bool? includeSub = true, CancellationToken ct = default) =>
         {
             var result = await sender.Send(new GetCategoriesQuery(includeSub ?? true), ct);
@@ -23,7 +23,7 @@ public static class CategoryEndpoints
         .WithName("GetCategories")
         .WithSummary("Tüm ana kategorileri ve hiyerarşik alt kategorilerini listeler.");
 
-        // 2. Ana sayfa hikayeler (stories) ve popüler kategori vitrini
+        // 2. Homepage stories and popular categories showcase
         group.MapGet("/popular", async (ISender sender, int? limit = 8, CancellationToken ct = default) =>
         {
             var result = await sender.Send(new GetPopularCategoriesQuery(limit ?? 8), ct);
@@ -32,7 +32,7 @@ public static class CategoryEndpoints
         .WithName("GetPopularCategories")
         .WithSummary("Ana sayfa hikayeleri için popüler kategorileri görseliyle listeler.");
 
-        // 3. Tekil kategori detayı
+        // 3. Single category details
         group.MapGet("/{id:int}", async (int id, ISender sender, CancellationToken ct = default) =>
         {
             var result = await sender.Send(new GetCategoryByIdQuery(id), ct);
@@ -41,7 +41,7 @@ public static class CategoryEndpoints
         .WithName("GetCategoryById")
         .WithSummary("ID'ye göre kategori ve varsa alt kategorilerini getirir.");
 
-        // 4. Belirli bir kategorinin alt kategorileri
+        // 4. Direct subcategories of a given category
         group.MapGet("/{id:int}/subcategories", async (int id, ISender sender, CancellationToken ct = default) =>
         {
             var result = await sender.Send(new GetSubCategoriesQuery(id), ct);
