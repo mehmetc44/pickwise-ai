@@ -19,6 +19,19 @@ export interface SliderItem {
   linkText: string;
 }
 
+export interface ProductVariant {
+  productId: string;
+  modelGroupId: string;
+  sku?: string | null;
+  color?: string | null;
+  price?: number | null;
+  currency?: string;
+  availability?: string | null;
+  sizes: string[];
+  images: string[];
+  productUrl?: string | null;
+}
+
 export interface Product {
   id: string | number;
   modelGroupId?: string;
@@ -39,6 +52,7 @@ export interface Product {
   categoryId?: number | null;
   productUrl?: string | null;
   attributes?: Record<string, string> | null;
+  variants?: ProductVariant[];
   similarity?: number | null;
   rrfScore?: number | null;
   rerankScore?: number | null;

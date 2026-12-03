@@ -94,6 +94,53 @@
           </div>
         </div>
 
+        <!-- Variant Thumbnails (Renk Seçenekleri) -->
+        <div *ngIf="product.variants && product.variants.length > 1" style="margin-top: 1rem;">
+          <div style="font-size: 0.85rem; font-weight: 600; color: var(--text-dark, #1e293b); margin-bottom: 0.5rem;">
+            Renk Seçenekleri ({{ product.variants.length }})
+          </div>
+          <div style="display: flex; gap: 0.6rem; flex-wrap: wrap;">
+            <button
+              type="button"
+              *ngFor="let v of product.variants"
+              (click)="selectVariant(v)"
+              [title]="v.color || 'Varyant'"
+              [style.border]="selectedVariant?.productId === v.productId ? '2px solid #4F46E5' : '1px solid #cbd5e1'"
+              [style.box-shadow]="selectedVariant?.productId === v.productId ? '0 0 0 2px rgba(79,70,229,0.2)' : 'none'"
+              style="display: flex; flex-direction: column; align-items: center; gap: 0.25rem; padding: 0.3rem; background: #fff; border-radius: 8px; cursor: pointer; width: 64px;"
+            >
+              <img
+                [src]="getVariantThumb(v)"
+                [alt]="v.color || product.name"
+                style="width: 48px; height: 64px; object-fit: cover; border-radius: 5px;"
+              >
+              <span style="font-size: 0.7rem; color: #334155; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 56px;">
+                {{ v.color || 'Renk' }}
+              </span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Size Pills (Beden Seçenekleri) -->
+        <div *ngIf="product.sizes && product.sizes.length > 0" style="margin-top: 1rem;">
+          <div style="font-size: 0.85rem; font-weight: 600; color: var(--text-dark, #1e293b); margin-bottom: 0.45rem;">
+            Beden: <span style="color: #4F46E5;">{{ selectedSize || product.sizes[0] }}</span>
+          </div>
+          <div style="display: flex; gap: 0.45rem; flex-wrap: wrap;">
+            <button
+              type="button"
+              *ngFor="let sz of product.sizes"
+              (click)="selectedSize = sz"
+              [style.background]="selectedSize === sz ? '#4F46E5' : '#fff'"
+              [style.color]="selectedSize === sz ? '#fff' : '#1e293b'"
+              [style.border-color]="selectedSize === sz ? '#4F46E5' : '#cbd5e1'"
+              style="min-width: 42px; padding: 0.35rem 0.65rem; border: 1px solid #cbd5e1; border-radius: 6px; font-size: 0.82rem; font-weight: 600; cursor: pointer;"
+            >
+              {{ sz }}
+            </button>
+          </div>
+        </div>
+
         <hr class="divider">
 
         <!-- Short Info Benefits -->

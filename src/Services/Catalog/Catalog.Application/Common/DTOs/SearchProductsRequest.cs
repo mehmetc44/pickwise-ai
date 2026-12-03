@@ -3,6 +3,7 @@ namespace Catalog.Application.Common.DTOs;
 public record SearchProductsRequest(
     string Query,
     int Limit = 20,
+    int Offset = 0,
     string? Gender = null,
     string? Category = null,
     int? CategoryId = null,

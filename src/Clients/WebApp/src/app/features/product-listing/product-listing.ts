@@ -27,6 +27,8 @@ export class ProductListing implements OnInit, OnDestroy {
   totalItems: number = 0;
   totalPages: number = 0;
   isLoading: boolean = false;
+  isLoadingMore: boolean = false;
+  hasMoreSearchResults: boolean = false;
   
   sortBy: 'smart' | 'price-asc' | 'price-desc' | 'rating' = 'smart';
   private routeSub?: Subscription;
@@ -58,9 +60,11 @@ export class ProductListing implements OnInit, OnDestroy {
     this.cdr.markForCheck();
 
     if (this.searchQuery.trim()) {
+      this.hasMoreSearchResults = false;
       this.productService.searchProducts(
         this.searchQuery,
         50,
+        0,
         this.selectedCategory
       ).subscribe({
         next: (items) => {
@@ -74,6 +78,7 @@ export class ProductListing implements OnInit, OnDestroy {
           this.totalItems = sorted.length;
           this.totalPages = 1;
           this.currentPage = 1;
+          this.hasMoreSearchResults = items.length === 50;
           this.isLoading = false;
           this.cdr.markForCheck();
         },
@@ -82,12 +87,15 @@ export class ProductListing implements OnInit, OnDestroy {
           this.displayedProducts = [];
           this.totalItems = 0;
           this.totalPages = 0;
+          this.hasMoreSearchResults = false;
           this.isLoading = false;
           this.cdr.markForCheck();
         }
       });
       return;
     }
+
+    this.hasMoreSearchResults = false;
 
     this.productService.getProducts(
       this.currentPage,
@@ -198,6 +206,37 @@ export class ProductListing implements OnInit, OnDestroy {
     this.selectedCategory = 'all';
     this.currentPage = 1;
     this.router.navigate(['/products']);
+  }
+
+  loadMoreSearchResults(): void {
+    if (!this.searchQuery.trim() || this.isLoadingMore || !this.hasMoreSearchResults) {
+      return;
+    }
+
+    this.isLoadingMore = true;
+    this.cdr.markForCheck();
+
+    this.productService.searchProducts(
+      this.searchQuery,
+      50,
+      this.displayedProducts.length,
+      this.selectedCategory
+    ).subscribe({
+      next: (moreItems) => {
+        const seenIds = new Set(this.displayedProducts.map(p => String(p.modelGroupId || p.id)));
+        const uniqueNew = moreItems.filter(p => !seenIds.has(String(p.modelGroupId || p.id)));
+        this.displayedProducts = [...this.displayedProducts, ...uniqueNew];
+        this.totalItems = this.displayedProducts.length;
+        this.hasMoreSearchResults = moreItems.length === 50;
+        this.isLoadingMore = false;
+        this.cdr.markForCheck();
+      },
+      error: (err) => {
+        console.error('Daha fazla ürün yüklenirken hata:', err);
+        this.isLoadingMore = false;
+        this.cdr.markForCheck();
+      }
+    });
   }
 
   getStars(rating?: number): number[] {

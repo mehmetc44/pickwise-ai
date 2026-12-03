@@ -2,7 +2,7 @@ import { Component, OnInit, OnDestroy, ChangeDetectorRef } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { ActivatedRoute, Router, RouterModule } from '@angular/router';
 import { Subscription } from 'rxjs';
-import { Product } from '../../core/data/seed-data';
+import { Product, ProductVariant } from '../../core/data/seed-data';
 import { ProductService } from '../../core/services/product';
 
 @Component({
@@ -14,6 +14,8 @@ import { ProductService } from '../../core/services/product';
 })
 export class ProductDetail implements OnInit, OnDestroy {
   product: Product | null = null;
+  selectedVariant: ProductVariant | null = null;
+  selectedSize: string = '';
   selectedImageIndex = 0;
   quantity = 1;
   activeTab: 'description' | 'specs' | 'reviews' = 'description';
@@ -54,6 +56,17 @@ export class ProductDetail implements OnInit, OnDestroy {
     this.productService.getProductById(id).subscribe({
       next: (product) => {
         this.product = product;
+        const variants = product.variants ?? [];
+        const matched = variants.find(v => v.productId === String(id))
+          ?? variants.find(v => v.color === product.color)
+          ?? variants[0]
+          ?? null;
+        if (matched) {
+          this.applyVariant(matched, false);
+        } else {
+          this.selectedVariant = null;
+          this.selectedSize = product.sizes?.[0] ?? '';
+        }
         this.isLoading = false;
         this.cdr.markForCheck();
       },
@@ -64,6 +77,37 @@ export class ProductDetail implements OnInit, OnDestroy {
         this.cdr.markForCheck();
       }
     });
+  }
+
+  selectVariant(variant: ProductVariant) {
+    this.applyVariant(variant, true);
+  }
+
+  private applyVariant(variant: ProductVariant, updateUrl: boolean) {
+    if (!this.product) return;
+    this.selectedVariant = variant;
+    this.selectedImageIndex = 0;
+    this.selectedSize = variant.sizes?.[0] ?? '';
+
+    this.product = {
+      ...this.product,
+      id: variant.productId,
+      color: variant.color ?? this.product.color,
+      price: variant.price ?? this.product.price,
+      images: variant.images?.length ? variant.images : this.product.images,
+      imageUrl: variant.images?.[0] ?? this.product.imageUrl,
+      sizes: variant.sizes ?? this.product.sizes,
+      productUrl: variant.productUrl ?? this.product.productUrl
+    };
+
+    if (updateUrl) {
+      this.router.navigate(['/product', variant.productId], { replaceUrl: true });
+    }
+    this.cdr.markForCheck();
+  }
+
+  getVariantThumb(variant: ProductVariant): string {
+    return variant.images?.[0] || this.product?.imageUrl || '';
   }
 
   getSelectedImageUrl(): string {

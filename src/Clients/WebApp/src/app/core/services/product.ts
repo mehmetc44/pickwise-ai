@@ -46,11 +46,13 @@ export class ProductService {
   searchProducts(
     query: string,
     limit: number = 50,
+    offset: number = 0,
     category?: string
   ): Observable<Product[]> {
     return this.http.post<Product[]>(`${this.apiUrl}/search`, {
       query: query.trim(),
       limit,
+      offset,
       category: category && category !== 'all' ? category : null,
       searchMode: 'balanced',
       useReranker: true

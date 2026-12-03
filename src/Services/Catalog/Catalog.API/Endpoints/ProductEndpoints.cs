@@ -22,6 +22,7 @@ public static class ProductEndpoints
             var query = new SearchProductsQuery(
                 Query: request.Query,
                 Limit: request.Limit,
+                Offset: request.Offset,
                 Gender: request.Gender,
                 Category: request.Category,
                 CategoryId: request.CategoryId,

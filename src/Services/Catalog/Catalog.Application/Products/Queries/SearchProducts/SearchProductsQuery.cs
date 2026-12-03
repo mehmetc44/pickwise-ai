@@ -10,6 +10,7 @@ using MediatR;
 public record SearchProductsQuery(
     string Query,
     int Limit = 20,
+    int Offset = 0,
     string? Gender = null,
     string? Category = null,
     int? CategoryId = null,
@@ -45,7 +46,9 @@ public class SearchProductsQueryHandler : IRequestHandler<SearchProductsQuery, L
         }
 
         var limit = Math.Clamp(request.Limit, 1, 100);
-        var stage1Pool = Math.Max(DefaultRerankTopN * 2, Math.Max(limit * 3, 50));
+        var offset = Math.Max(0, request.Offset);
+        var totalNeeded = offset + limit;
+        var stage1Pool = Math.Max(DefaultRerankTopN * 2, Math.Max(totalNeeded * 2, 100));
 
         // Stage 1: Query embedding + Hard SQL filters + pgvector cosine search
         var queryVector = await _retrievalClient.EmbedAsync(request.Query, cancellationToken);
@@ -98,7 +101,7 @@ public class SearchProductsQueryHandler : IRequestHandler<SearchProductsQuery, L
 
         var topRrfIds = rrfScores
             .OrderByDescending(kv => kv.Value)
-            .Take(Math.Max(DefaultRerankTopN, limit))
+            .Take(Math.Max(DefaultRerankTopN, totalNeeded))
             .Select(kv => kv.Key)
             .ToList();
 
@@ -109,13 +112,13 @@ public class SearchProductsQueryHandler : IRequestHandler<SearchProductsQuery, L
 
         var modelsMap = await _productRepository.GetModelsByIdsAsync(topRrfIds, cancellationToken);
         var validIds = topRrfIds.Where(modelsMap.ContainsKey).ToList();
-        if (validIds.Count == 0)
+        if (validIds.Count == 0 || offset >= validIds.Count)
         {
             return [];
         }
 
-        // Stage 3: Cross-Encoder Reranking on Top-25 RRF candidates, append remaining RRF tail
-        if (request.UseReranker)
+        // Stage 3: Cross-Encoder Reranking on Top-25 RRF candidates when offset == 0; fast RRF tail for subsequent pages
+        if (request.UseReranker && offset == 0)
         {
             var rerankIds = validIds.Take(DefaultRerankTopN).ToList();
             var tailIds = validIds.Skip(DefaultRerankTopN).ToList();
@@ -157,6 +160,7 @@ public class SearchProductsQueryHandler : IRequestHandler<SearchProductsQuery, L
         }
 
         return validIds
+            .Skip(offset)
             .Take(limit)
             .Select(mgid =>
             {

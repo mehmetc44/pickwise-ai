@@ -217,6 +217,24 @@
           }
         </div>
 
+        <!-- Load More Button for Hybrid Search -->
+        @if (searchQuery.trim() && hasMoreSearchResults) {
+          <div style="display: flex; justify-content: center; margin: 2rem 0 1rem;">
+            <button
+              type="button"
+              (click)="loadMoreSearchResults()"
+              [disabled]="isLoadingMore"
+              style="padding: 0.75rem 2rem; background: var(--primary-color, #4F46E5); color: #fff; border: none; border-radius: 10px; font-weight: 600; font-size: 0.95rem; cursor: pointer; box-shadow: 0 2px 8px rgba(79,70,229,0.22);"
+            >
+              @if (isLoadingMore) {
+                <span>En yakın ürünler getiriliyor...</span>
+              } @else {
+                <span>Daha Fazla Ürün Göster (+50)</span>
+              }
+            </button>
+          </div>
+        }
+
         <!-- Pagination Controls -->
         @if (totalPages > 1) {
           <div class="pagination-wrapper">
