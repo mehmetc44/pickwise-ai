@@ -3,6 +3,7 @@ namespace Catalog.Application.Products.Queries.SearchProducts;
 using Catalog.Application.Common.DTOs;
 using Catalog.Application.Common.Helpers;
 using Catalog.Application.Common.Interfaces;
+using Catalog.Application.Common.Mappings;
 using Catalog.Domain.Interfaces;
 using MediatR;
 
@@ -95,50 +96,64 @@ public class SearchProductsQueryHandler : IRequestHandler<SearchProductsQuery, L
             rrfScores[mgid] = rrfScores.GetValueOrDefault(mgid) + (wKw / (RrfK + i + 1));
         }
 
-        var rerankPoolSize = Math.Max(DefaultRerankTopN, limit);
-        var candidateIds = rrfScores
+        var topRrfIds = rrfScores
             .OrderByDescending(kv => kv.Value)
-            .Take(rerankPoolSize)
+            .Take(Math.Max(DefaultRerankTopN, limit))
             .Select(kv => kv.Key)
             .ToList();
 
-        if (candidateIds.Count == 0)
+        if (topRrfIds.Count == 0)
         {
             return [];
         }
 
-        var modelsMap = await _productRepository.GetModelsByIdsAsync(candidateIds, cancellationToken);
-        var validIds = candidateIds.Where(modelsMap.ContainsKey).ToList();
+        var modelsMap = await _productRepository.GetModelsByIdsAsync(topRrfIds, cancellationToken);
+        var validIds = topRrfIds.Where(modelsMap.ContainsKey).ToList();
         if (validIds.Count == 0)
         {
             return [];
         }
 
-        // Stage 3: Cross-Encoder Reranking (Retrieval.API /rerank)
+        // Stage 3: Cross-Encoder Reranking on Top-25 RRF candidates, append remaining RRF tail
         if (request.UseReranker)
         {
-            var docs = validIds.Select(id => ProductMapper.BuildRerankerText(modelsMap[id])).ToList();
+            var rerankIds = validIds.Take(DefaultRerankTopN).ToList();
+            var tailIds = validIds.Skip(DefaultRerankTopN).ToList();
+
+            var docs = rerankIds.Select(id => modelsMap[id].BuildRerankerText()).ToList();
             var reranked = await _retrievalClient.RerankAsync(request.Query, docs, cancellationToken);
 
-            var results = new List<ProductDto>(Math.Min(limit, reranked.Count));
-            foreach (var item in reranked.Take(limit))
+            var results = new List<ProductDto>(Math.Min(limit, validIds.Count));
+            foreach (var item in reranked)
             {
-                if (item.Index < 0 || item.Index >= validIds.Count)
+                if (item.Index < 0 || item.Index >= rerankIds.Count)
                 {
                     continue;
                 }
 
-                var mgid = validIds[item.Index];
-                var model = modelsMap[mgid];
+                var mgid = rerankIds[item.Index];
                 double? sim = simMap.TryGetValue(mgid, out var s) ? s : null;
-                results.Add(ProductMapper.ToDto(
-                    model,
+                results.Add(modelsMap[mgid].ToDto(
                     preferredColor: request.Color,
                     similarity: sim,
                     rrfScore: rrfScores[mgid],
                     rerankScore: item.Score));
             }
-            return results;
+
+            foreach (var mgid in tailIds)
+            {
+                if (results.Count >= limit)
+                {
+                    break;
+                }
+                double? sim = simMap.TryGetValue(mgid, out var s) ? s : null;
+                results.Add(modelsMap[mgid].ToDto(
+                    preferredColor: request.Color,
+                    similarity: sim,
+                    rrfScore: rrfScores[mgid]));
+            }
+
+            return results.Take(limit).ToList();
         }
 
         return validIds
@@ -146,8 +161,7 @@ public class SearchProductsQueryHandler : IRequestHandler<SearchProductsQuery, L
             .Select(mgid =>
             {
                 double? sim = simMap.TryGetValue(mgid, out var s) ? s : null;
-                return ProductMapper.ToDto(
-                    modelsMap[mgid],
+                return modelsMap[mgid].ToDto(
                     preferredColor: request.Color,
                     similarity: sim,
                     rrfScore: rrfScores[mgid]);

@@ -43,7 +43,21 @@ export class ProductService {
     return this.http.get<PaginatedResult<Product>>(this.apiUrl, { params });
   }
 
-  getProductById(id: number): Observable<Product> {
+  searchProducts(
+    query: string,
+    limit: number = 50,
+    category?: string
+  ): Observable<Product[]> {
+    return this.http.post<Product[]>(`${this.apiUrl}/search`, {
+      query: query.trim(),
+      limit,
+      category: category && category !== 'all' ? category : null,
+      searchMode: 'balanced',
+      useReranker: true
+    });
+  }
+
+  getProductById(id: string | number): Observable<Product> {
     return this.http.get<Product>(`${this.apiUrl}/${id}`);
   }
 }

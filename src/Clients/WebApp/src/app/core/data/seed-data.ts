@@ -20,22 +20,28 @@ export interface SliderItem {
 }
 
 export interface Product {
-  id: number;
+  id: string | number;
+  modelGroupId?: string;
   name: string;
   category: string;
   price: number;
-  oldPrice: number | null;
-  rating: number;
-  reviews: number;
+  oldPrice?: number | null;
+  rating?: number;
+  reviews?: number;
   imageUrl: string;
   images: string[];
-  isNew: boolean;
+  isNew?: boolean;
   brand?: string | null;
   color?: string | null;
+  colors?: string[];
+  sizes?: string[];
   gender?: string | null;
   categoryId?: number | null;
   productUrl?: string | null;
   attributes?: Record<string, string> | null;
+  similarity?: number | null;
+  rrfScore?: number | null;
+  rerankScore?: number | null;
 }
 
 export const SLIDER_ITEMS: SliderItem[] = [

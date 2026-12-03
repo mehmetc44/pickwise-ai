@@ -203,7 +203,7 @@ public class ProductRepository : IProductRepository
         var allowed = new HashSet<string>();
         var ranked = new List<(string, double)>(topK);
 
-        await using var conn = await OpenConnectionAsync(cancellationToken);
+        var conn = await GetOpenConnectionAsync(cancellationToken);
         await using var cmd = new NpgsqlCommand(sql, conn);
         cmd.Parameters.AddRange(parameters.ToArray());
 
@@ -260,7 +260,7 @@ public class ProductRepository : IProductRepository
             LIMIT @topK;";
 
         var results = new List<string>(topK);
-        await using var conn = await OpenConnectionAsync(cancellationToken);
+        var conn = await GetOpenConnectionAsync(cancellationToken);
         await using var cmd = new NpgsqlCommand(sql, conn);
         cmd.Parameters.AddWithValue("query", query.Trim());
         cmd.Parameters.AddWithValue("allowed", allowedArray);
@@ -304,7 +304,7 @@ public class ProductRepository : IProductRepository
             );";
 
         var ids = new List<string>();
-        await using var conn = await OpenConnectionAsync(cancellationToken);
+        var conn = await GetOpenConnectionAsync(cancellationToken);
         await using var cmd = new NpgsqlCommand(sql, conn);
         cmd.Parameters.AddWithValue("size", size);
 
@@ -316,11 +316,9 @@ public class ProductRepository : IProductRepository
         return ids;
     }
 
-    private async Task<NpgsqlConnection> OpenConnectionAsync(CancellationToken cancellationToken)
+    private async Task<NpgsqlConnection> GetOpenConnectionAsync(CancellationToken cancellationToken)
     {
-        var connString = _context.Database.GetConnectionString()
-            ?? throw new InvalidOperationException("CatalogDbContext bağlantı dizesi bulunamadı.");
-        var conn = new NpgsqlConnection(connString);
+        var conn = (NpgsqlConnection)_context.Database.GetDbConnection();
         if (conn.State != ConnectionState.Open)
         {
             await conn.OpenAsync(cancellationToken);

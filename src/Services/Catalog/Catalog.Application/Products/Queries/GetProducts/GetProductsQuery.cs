@@ -1,8 +1,9 @@
 namespace Catalog.Application.Products.Queries.GetProducts;
 
 using Catalog.Application.Common.DTOs;
-using Catalog.Application.Common.Helpers;
+using Catalog.Application.Common.Mappings;
 using Catalog.Domain.Interfaces;
+using Mapster;
 using MediatR;
 
 public record GetProductsQuery(
@@ -47,9 +48,9 @@ public class GetProductsQueryHandler : IRequestHandler<GetProductsQuery, Paginat
             request.SortBy,
             cancellationToken);
 
-        var dtos = items
-            .Select(m => ProductMapper.ToDto(m, preferredColor: request.Color))
-            .ToList();
+        var dtos = string.IsNullOrWhiteSpace(request.Color)
+            ? items.Adapt<List<ProductDto>>()
+            : items.Select(m => m.ToDto(preferredColor: request.Color)).ToList();
 
         var totalPages = (int)Math.Ceiling((double)totalCount / size);
         return new PaginatedResult<ProductDto>(dtos, page, size, totalCount, totalPages);

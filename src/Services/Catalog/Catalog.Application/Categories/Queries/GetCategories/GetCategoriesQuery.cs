@@ -2,6 +2,7 @@ namespace Catalog.Application.Categories.Queries.GetCategories;
 
 using Catalog.Application.Common.DTOs;
 using Catalog.Domain.Interfaces;
+using Mapster;
 using MediatR;
 
 public record GetCategoriesQuery(bool IncludeSubCategories = true) : IRequest<List<CategoryDto>>;
@@ -34,51 +35,20 @@ public class GetCategoriesQueryHandler : IRequestHandler<GetCategoriesQuery, Lis
 
             if (request.IncludeSubCategories && lookupByParent.TryGetValue(root.Id, out var level2List))
             {
-                level2Dtos = new List<CategoryDto>();
-
-                foreach (var l2 in level2List.OrderBy(c => c.Name))
-                {
-                    List<CategoryDto>? level3Dtos = null;
-
-                    if (lookupByParent.TryGetValue(l2.Id, out var level3List))
+                level2Dtos = level2List
+                    .OrderBy(c => c.Name)
+                    .Select(l2 =>
                     {
-                        level3Dtos = level3List
-                            .OrderBy(c => c.Name)
-                            .Select(l3 => new CategoryDto(
-                                l3.Id,
-                                l3.Name,
-                                l3.Slug,
-                                l3.ParentId,
-                                l3.Level,
-                                l3.FullPath,
-                                l3.IsLeaf
-                            ))
-                            .ToList();
-                    }
+                        var level3Dtos = lookupByParent.TryGetValue(l2.Id, out var level3List)
+                            ? level3List.OrderBy(c => c.Name).ToList().Adapt<List<CategoryDto>>()
+                            : null;
 
-                    level2Dtos.Add(new CategoryDto(
-                        l2.Id,
-                        l2.Name,
-                        l2.Slug,
-                        l2.ParentId,
-                        l2.Level,
-                        l2.FullPath,
-                        l2.IsLeaf,
-                        level3Dtos
-                    ));
-                }
+                        return l2.Adapt<CategoryDto>() with { SubCategories = level3Dtos };
+                    })
+                    .ToList();
             }
 
-            result.Add(new CategoryDto(
-                root.Id,
-                root.Name,
-                root.Slug,
-                root.ParentId,
-                root.Level,
-                root.FullPath,
-                root.IsLeaf,
-                level2Dtos
-            ));
+            result.Add(root.Adapt<CategoryDto>() with { SubCategories = level2Dtos });
         }
 
         return result;

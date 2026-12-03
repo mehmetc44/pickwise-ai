@@ -31,7 +31,7 @@ export class ProductDetail implements OnInit, OnDestroy {
 
   ngOnInit() {
     this.routeSub = this.route.paramMap.subscribe(params => {
-      const id = Number(params.get('id'));
+      const id = params.get('id');
       if (id) {
         this.loadProduct(id);
       } else {
@@ -45,7 +45,7 @@ export class ProductDetail implements OnInit, OnDestroy {
     this.routeSub?.unsubscribe();
   }
 
-  loadProduct(id: number) {
+  loadProduct(id: string | number) {
     this.isLoading = true;
     this.errorMessage = '';
     this.selectedImageIndex = 0;
@@ -79,11 +79,11 @@ export class ProductDetail implements OnInit, OnDestroy {
     return Object.entries(this.product.attributes).map(([key, value]) => ({ key, value: String(value) }));
   }
 
-  getStars(rating: number): number[] {
+  getStars(rating?: number): number[] {
     return Array(Math.floor(rating || 0)).fill(0);
   }
 
-  getEmptyStars(rating: number): number[] {
+  getEmptyStars(rating?: number): number[] {
     return Array(Math.max(0, 5 - Math.floor(rating || 0))).fill(0);
   }
 

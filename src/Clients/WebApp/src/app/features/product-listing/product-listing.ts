@@ -57,6 +57,38 @@ export class ProductListing implements OnInit, OnDestroy {
     this.isLoading = true;
     this.cdr.markForCheck();
 
+    if (this.searchQuery.trim()) {
+      this.productService.searchProducts(
+        this.searchQuery,
+        50,
+        this.selectedCategory
+      ).subscribe({
+        next: (items) => {
+          const sorted = [...items];
+          if (this.sortBy === 'price-asc') {
+            sorted.sort((a, b) => (a.price || 0) - (b.price || 0));
+          } else if (this.sortBy === 'price-desc') {
+            sorted.sort((a, b) => (b.price || 0) - (a.price || 0));
+          }
+          this.displayedProducts = sorted;
+          this.totalItems = sorted.length;
+          this.totalPages = 1;
+          this.currentPage = 1;
+          this.isLoading = false;
+          this.cdr.markForCheck();
+        },
+        error: (err) => {
+          console.error('Hibrit arama hatası:', err);
+          this.displayedProducts = [];
+          this.totalItems = 0;
+          this.totalPages = 0;
+          this.isLoading = false;
+          this.cdr.markForCheck();
+        }
+      });
+      return;
+    }
+
     this.productService.getProducts(
       this.currentPage,
       this.pageSize,
@@ -168,11 +200,11 @@ export class ProductListing implements OnInit, OnDestroy {
     this.router.navigate(['/products']);
   }
 
-  getStars(rating: number): number[] {
-    return Array(Math.floor(rating)).fill(0);
+  getStars(rating?: number): number[] {
+    return Array(Math.floor(rating || 0)).fill(0);
   }
 
-  goToProduct(id: number): void {
+  goToProduct(id: string | number): void {
     this.router.navigate(['/product', id]);
   }
 }

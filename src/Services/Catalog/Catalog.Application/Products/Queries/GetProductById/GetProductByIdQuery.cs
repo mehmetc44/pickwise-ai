@@ -1,7 +1,7 @@
 namespace Catalog.Application.Products.Queries.GetProductById;
 
 using Catalog.Application.Common.DTOs;
-using Catalog.Application.Common.Helpers;
+using Catalog.Application.Common.Mappings;
 using Catalog.Domain.Interfaces;
 using MediatR;
 
@@ -19,8 +19,6 @@ public class GetProductByIdQueryHandler : IRequestHandler<GetProductByIdQuery, P
     public async Task<ProductDto?> Handle(GetProductByIdQuery request, CancellationToken cancellationToken)
     {
         var model = await _productRepository.GetByIdAsync(request.Id, cancellationToken);
-        return model is null
-            ? null
-            : ProductMapper.ToDto(model, preferredVariantId: request.Id);
+        return model?.ToDto(preferredVariantId: request.Id);
     }
 }

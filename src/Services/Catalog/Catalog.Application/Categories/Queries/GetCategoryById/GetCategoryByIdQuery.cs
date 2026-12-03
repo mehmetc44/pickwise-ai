@@ -2,6 +2,7 @@ namespace Catalog.Application.Categories.Queries.GetCategoryById;
 
 using Catalog.Application.Common.DTOs;
 using Catalog.Domain.Interfaces;
+using Mapster;
 using MediatR;
 
 public record GetCategoryByIdQuery(int Id) : IRequest<CategoryDto?>;
@@ -24,26 +25,9 @@ public class GetCategoryByIdQueryHandler : IRequestHandler<GetCategoryByIdQuery,
         }
 
         var subCategories = await _categoryRepository.GetSubCategoriesAsync(category.Id, cancellationToken);
-
-        var subCategoryDtos = subCategories.Select(c => new CategoryDto(
-            c.Id,
-            c.Name,
-            c.Slug,
-            c.ParentId,
-            c.Level,
-            c.FullPath,
-            c.IsLeaf
-        )).ToList();
-
-        return new CategoryDto(
-            category.Id,
-            category.Name,
-            category.Slug,
-            category.ParentId,
-            category.Level,
-            category.FullPath,
-            category.IsLeaf,
-            subCategoryDtos
-        );
+        return category.Adapt<CategoryDto>() with
+        {
+            SubCategories = subCategories.Adapt<List<CategoryDto>>()
+        };
     }
 }

@@ -2,6 +2,7 @@ namespace Catalog.Application.Categories.Queries.GetPopularCategories;
 
 using Catalog.Application.Common.DTOs;
 using Catalog.Domain.Interfaces;
+using Mapster;
 using MediatR;
 
 public record GetPopularCategoriesQuery(int Limit = 8) : IRequest<List<CategoryDto>>;
@@ -36,20 +37,10 @@ public class GetPopularCategoriesQueryHandler : IRequestHandler<GetPopularCatego
 
         foreach (var name in PriorityCategories)
         {
-            var matched = leaves.FirstOrDefault(r =>
-                r.Name.Equals(name, StringComparison.OrdinalIgnoreCase));
-
+            var matched = leaves.FirstOrDefault(r => r.Name.Equals(name, StringComparison.OrdinalIgnoreCase));
             if (matched is not null && seenNames.Add(matched.Name))
             {
-                popularList.Add(new CategoryDto(
-                    matched.Id,
-                    matched.Name,
-                    matched.Slug,
-                    matched.ParentId,
-                    matched.Level,
-                    matched.FullPath,
-                    matched.IsLeaf
-                ));
+                popularList.Add(matched.Adapt<CategoryDto>());
             }
 
             if (popularList.Count >= request.Limit)
@@ -64,15 +55,7 @@ public class GetPopularCategoriesQueryHandler : IRequestHandler<GetPopularCatego
             {
                 if (seenNames.Add(leaf.Name))
                 {
-                    popularList.Add(new CategoryDto(
-                        leaf.Id,
-                        leaf.Name,
-                        leaf.Slug,
-                        leaf.ParentId,
-                        leaf.Level,
-                        leaf.FullPath,
-                        leaf.IsLeaf
-                    ));
+                    popularList.Add(leaf.Adapt<CategoryDto>());
                 }
 
                 if (popularList.Count >= request.Limit)

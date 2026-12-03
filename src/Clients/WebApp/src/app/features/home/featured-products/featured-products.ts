@@ -23,7 +23,7 @@ export class FeaturedProducts implements OnInit {
     // Toplam 100 adet ürün olacak şekilde havuz oluştur (4 ana ürünün kopyaları)
     for (let i = 0; i < 100; i++) {
       const baseProduct = this.baseProducts[i % this.baseProducts.length];
-      this.allProducts.push({ ...baseProduct, id: baseProduct.id + (i * 100) });
+      this.allProducts.push({ ...baseProduct, id: Number(baseProduct.id) + (i * 100) });
     }
     this.loadMore();
   }
@@ -37,11 +37,11 @@ export class FeaturedProducts implements OnInit {
     this.currentPage++;
   }
   
-  getStars(rating: number): number[] {
-    return Array(Math.floor(rating)).fill(0);
+  getStars(rating?: number): number[] {
+    return Array(Math.floor(rating || 0)).fill(0);
   }
 
-  goToProduct(productId: number) {
+  goToProduct(productId: string | number) {
     this.router.navigate(['/product', productId]);
   }
 }

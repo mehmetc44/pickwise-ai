@@ -6,6 +6,7 @@ using Catalog.Infrastructure.Data;
 using Catalog.Infrastructure.Services;
 using DotNetEnv;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Http.Resilience;
 
 // Load environment variables (ConnectionStrings, etc.) from .env
 Env.TraversePath().Load();
@@ -33,6 +34,12 @@ builder.Services.AddHttpClient<IRetrievalClient, RetrievalHttpClient>(client =>
 {
     client.BaseAddress = new Uri("http+https://retrieval-api");
     client.Timeout = TimeSpan.FromSeconds(120);
+})
+.AddStandardResilienceHandler(options =>
+{
+    options.AttemptTimeout.Timeout = TimeSpan.FromSeconds(60);
+    options.TotalRequestTimeout.Timeout = TimeSpan.FromSeconds(120);
+    options.CircuitBreaker.SamplingDuration = TimeSpan.FromSeconds(120);
 });
 
 // CORS policy (for UI and API Gateway access)
