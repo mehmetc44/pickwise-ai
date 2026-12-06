@@ -19,7 +19,8 @@ public record SearchProductsQuery(
     decimal? MinPrice = null,
     decimal? MaxPrice = null,
     string SearchMode = "balanced",
-    bool UseReranker = true
+    bool UseReranker = true,
+    int? RerankTopN = null
 ) : IRequest<List<ProductDto>>;
 
 public class SearchProductsQueryHandler : IRequestHandler<SearchProductsQuery, List<ProductDto>>
@@ -47,8 +48,9 @@ public class SearchProductsQueryHandler : IRequestHandler<SearchProductsQuery, L
 
         var limit = Math.Clamp(request.Limit, 1, 100);
         var offset = Math.Max(0, request.Offset);
+        var rerankTopN = Math.Clamp(request.RerankTopN ?? DefaultRerankTopN, 1, 100);
         var totalNeeded = offset + limit;
-        var stage1Pool = Math.Max(DefaultRerankTopN * 2, Math.Max(totalNeeded * 2, 100));
+        var stage1Pool = Math.Max(rerankTopN * 2, Math.Max(totalNeeded * 2, 100));
 
         // Stage 1: Query embedding + Hard SQL filters + pgvector cosine search
         var queryVector = await _retrievalClient.EmbedAsync(request.Query, cancellationToken);
@@ -101,7 +103,7 @@ public class SearchProductsQueryHandler : IRequestHandler<SearchProductsQuery, L
 
         var topRrfIds = rrfScores
             .OrderByDescending(kv => kv.Value)
-            .Take(Math.Max(DefaultRerankTopN, totalNeeded))
+            .Take(Math.Max(rerankTopN, totalNeeded))
             .Select(kv => kv.Key)
             .ToList();
 
@@ -117,11 +119,11 @@ public class SearchProductsQueryHandler : IRequestHandler<SearchProductsQuery, L
             return [];
         }
 
-        // Stage 3: Cross-Encoder Reranking on Top-25 RRF candidates when offset == 0; fast RRF tail for subsequent pages
+        // Stage 3: Cross-Encoder Reranking on Top-N RRF candidates when offset == 0; fast RRF tail for subsequent pages
         if (request.UseReranker && offset == 0)
         {
-            var rerankIds = validIds.Take(DefaultRerankTopN).ToList();
-            var tailIds = validIds.Skip(DefaultRerankTopN).ToList();
+            var rerankIds = validIds.Take(rerankTopN).ToList();
+            var tailIds = validIds.Skip(rerankTopN).ToList();
 
             var docs = rerankIds.Select(id => modelsMap[id].BuildRerankerText()).ToList();
             var reranked = await _retrievalClient.RerankAsync(request.Query, docs, cancellationToken);

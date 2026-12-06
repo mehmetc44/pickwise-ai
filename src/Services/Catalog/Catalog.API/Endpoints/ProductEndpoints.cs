@@ -31,7 +31,8 @@ public static class ProductEndpoints
                 MinPrice: request.MinPrice,
                 MaxPrice: request.MaxPrice,
                 SearchMode: request.SearchMode,
-                UseReranker: request.UseReranker
+                UseReranker: request.UseReranker,
+                RerankTopN: request.RerankTopN
             );
 
             var result = await sender.Send(query, ct);

@@ -1,0 +1,10 @@
+{
+  "$schema": "https://langgra.ph/schema.json",
+  "dependencies": [
+    "."
+  ],
+  "graphs": {
+    "assistant": "./app/graph/workflow.py:assistant_graph"
+  },
+  "env": ".env"
+}

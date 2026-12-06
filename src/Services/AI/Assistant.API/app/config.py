@@ -1,17 +1,24 @@
 from pathlib import Path
+from dotenv import load_dotenv
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 _BASE_DIR = Path(__file__).resolve().parent.parent
 
+# Export .env variables (e.g. LANGCHAIN_*) to os.environ for LangSmith without overriding Aspire env vars
+load_dotenv(_BASE_DIR / ".env", override=False)
+
 
 class Settings(BaseSettings):
-    """Assistant.API servisi konfigürasyon sınıfı (.env dosyasından okur)."""
+    """Configuration settings for Assistant.API loaded from .env."""
 
     port: int = 8010
     catalog_api_url: str = "http://localhost:5205"
-    openrouter_base_url: str = "https://openrouter.ai/api/v1"
-    openrouter_api_key: str = ""
-    model_name: str = "openai/gpt-4o-mini"
+    llm_gateway_url: str = "http://localhost:5290/v1"
+    default_model: str = "fast"
+
+    # Search & reranking limits controlled via configuration, not by the LLM
+    search_limit: int = 5
+    search_rerank_top_n: int = 20
 
     model_config = SettingsConfigDict(
         env_file=str(_BASE_DIR / ".env"),
@@ -22,4 +29,3 @@ class Settings(BaseSettings):
 
 
 settings = Settings()
-

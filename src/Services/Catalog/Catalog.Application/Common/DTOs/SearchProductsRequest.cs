@@ -12,6 +12,7 @@ public record SearchProductsRequest(
     decimal? MinPrice = null,
     decimal? MaxPrice = null,
     string SearchMode = "balanced",
-    bool UseReranker = true
+    bool UseReranker = true,
+    int? RerankTopN = null
 );
 
