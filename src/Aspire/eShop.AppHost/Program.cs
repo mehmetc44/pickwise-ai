@@ -10,7 +10,7 @@ var catalogDb = builder.AddConnectionString("catalog-db");
 var catalogApi = builder.AddProject("catalog-api", "../../Services/Catalog/Catalog.API/Catalog.API.csproj")
                         .WithReference(catalogDb);
 
-var apiGateway = builder.AddProject("api-gateway", "../../ApiGateway/ApiGateway.csproj");
+var apiGateway = builder.AddProject("api-gateway", "../../Gateways/ApiGateway/ApiGateway.csproj");
 apiGateway.WithReference(catalogApi);
 apiGateway.WithHttpEndpoint(targetPort: 8080) // Gateway'in dinleyeceği port
           .WithExternalHttpEndpoints();
@@ -32,6 +32,9 @@ var retrievalApi = builder.AddExecutable(
     )
     .WithHttpEndpoint(targetPort: 8000, name: "http")
     .WithExternalHttpEndpoints();
+
+var llmGateway = builder.AddProject("llm-gateway", "../../Gateways/LLMGateway/LLMGateway.csproj")
+                        .WithEnvironment("OPENROUTER_API_KEY", Environment.GetEnvironmentVariable("OPENROUTER_API_KEY") ?? "");
 
 catalogApi.WithReference(retrievalApi.GetEndpoint("http"));
 

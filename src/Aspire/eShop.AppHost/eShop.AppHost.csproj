@@ -13,7 +13,8 @@
 
   <ItemGroup>
     <ProjectReference Include="..\..\Services\Catalog\Catalog.API\Catalog.API.csproj" />
-    <ProjectReference Include="..\..\ApiGateway\ApiGateway.csproj" />
+    <ProjectReference Include="..\..\Gateways\LLMGateway\LLMGateway.csproj" />
+    <ProjectReference Include="..\..\Gateways\ApiGateway\ApiGateway.csproj" />
   </ItemGroup>
 
   <!-- .env dosyası çıktı klasörüne kopyalanır; böylece AppHost hangi dizinden başlatılırsa başlatılsın bulunur. -->

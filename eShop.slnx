@@ -1,6 +1,7 @@
 <Solution>
-  <Folder Name="/src/">
-    <Project Path="src/ApiGateway/ApiGateway.csproj" />
+  <Folder Name="/src/Gateways/">
+    <Project Path="src/Gateways/ApiGateway/ApiGateway.csproj" />
+    <Project Path="src/Gateways/LLMGateway/LLMGateway.csproj" />
   </Folder>
   <Folder Name="/src/Aspire/">
     <Project Path="src/Aspire/eShop.ServiceDefaults/eShop.ServiceDefaults.csproj" />
