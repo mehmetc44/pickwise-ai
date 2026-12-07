@@ -24,7 +24,10 @@ def health() -> dict[str, str]:
 async def chat(request: ChatRequest) -> ChatResponse:
     """Invoke the LangGraph workflow for a single user turn."""
     result = await assistant_graph.ainvoke(
-        {"messages": [HumanMessage(content=request.message)]}
+        {
+            "messages": [HumanMessage(content=request.message)],
+            "image": request.image,
+        }
     )
     final_message = result["messages"][-1]
 

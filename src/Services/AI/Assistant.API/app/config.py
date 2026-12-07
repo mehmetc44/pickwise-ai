@@ -27,5 +27,8 @@ class Settings(BaseSettings):
         extra="ignore",
     )
 
+    vision_max_image_size: int = 768
+    vision_jpeg_quality: int = 85
+
 
 settings = Settings()
