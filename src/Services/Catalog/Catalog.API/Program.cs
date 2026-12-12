@@ -30,17 +30,20 @@ builder.Services.AddApplicationServices();
 builder.Services.AddInfrastructureServices();
 
 // AI Retrieval service (via Aspire Service Discovery: retrieval-api)
+#pragma warning disable EXTEXP0001
 builder.Services.AddHttpClient<IRetrievalClient, RetrievalHttpClient>(client =>
 {
     client.BaseAddress = new Uri("http+https://retrieval-api");
     client.Timeout = TimeSpan.FromSeconds(120);
 })
+.RemoveAllResilienceHandlers()
 .AddStandardResilienceHandler(options =>
 {
     options.AttemptTimeout.Timeout = TimeSpan.FromSeconds(60);
     options.TotalRequestTimeout.Timeout = TimeSpan.FromSeconds(120);
     options.CircuitBreaker.SamplingDuration = TimeSpan.FromSeconds(120);
 });
+#pragma warning restore EXTEXP0001
 
 // CORS policy (for UI and API Gateway access)
 builder.Services.AddCors(options =>

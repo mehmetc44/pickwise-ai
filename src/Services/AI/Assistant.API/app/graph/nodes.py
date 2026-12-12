@@ -6,6 +6,7 @@ from app.agents.search_agent import create_search_agent
 from app.agents.supervisor_agent import SupervisorAgent
 from app.agents.vision_agent import VisionAgent
 from app.graph.state import State
+from app.helpers.catalog_colors import get_catalog_colors
 
 logger = logging.getLogger("uvicorn.error")
 
@@ -21,31 +22,52 @@ _TOOL_TO_NODE = {
 }
 
 
-def _build_worker_messages(state: State) -> list[BaseMessage]:
-    """Attach supervisor's enriched task_instruction when delegating to a worker."""
+async def _build_worker_messages(state: State) -> list[BaseMessage]:
+    """Attach supervisor's enriched task_instruction and live catalog colors for worker agents."""
     messages = list(state["messages"])
+    colors = await get_catalog_colors()
+
+    context_parts = [f"[Katalogdaki Mevcut Renkler]: {', '.join(colors)}"]
     instruction = state.get("task_instruction")
     if instruction:
-        messages.append(
-            HumanMessage(content=f"[Supervisor Görev Özeti]: {instruction}")
-        )
+        context_parts.insert(0, f"[Supervisor Görev Özeti]: {instruction}")
+
+    messages.append(HumanMessage(content="\n".join(context_parts)))
     return messages
 
 
 async def supervisor_node(state: State) -> dict:
-    """Route via tool call to vision/search/outfit, or finish with direct reply."""
-    has_new_image = bool(state.get("image"))
+    """Route deterministically to vision_agent for new images, otherwise delegate via SupervisorAgent."""
+    if state.get("image"):
+        latest_user_text = ""
+        for msg in reversed(state["messages"]):
+            if isinstance(msg, HumanMessage):
+                latest_user_text = str(msg.content).strip()
+                break
+
+        focus = (
+            f"Kullanıcının isteği: '{latest_user_text}'. "
+            "Görselde birden fazla kıyafet/aksesuar varsa YALNIZCA kullanıcının bahsettiği parçaya odaklanarak "
+            "türünü, rengini, desenini, kesimini, kumaşını ve stilini analiz et."
+            if latest_user_text
+            else "Görseldeki ana ürünün türünü, rengini, desenini, kesimini, kumaşını ve stilini analiz et."
+        )
+        logger.info("Supervisor decision | deterministic route -> vision_agent | focus=%r", focus[:120])
+        return {
+            "next_agent": "vision_agent",
+            "task_instruction": focus,
+        }
+
     ai_message = await _supervisor.route(
         messages=state["messages"],
-        has_new_image=has_new_image,
+        has_new_image=False,
         vision_analysis=state.get("vision_analysis"),
     )
 
     tool_calls = getattr(ai_message, "tool_calls", None) or []
     logger.info(
-        "Supervisor decision | model=%s | has_new_image=%s | tool_calls=%s",
+        "Supervisor decision | model=%s | tool_calls=%s",
         ai_message.response_metadata.get("model_name"),
-        has_new_image,
         tool_calls,
     )
 
@@ -76,6 +98,7 @@ async def vision_agent_node(state: State) -> dict:
         image_source=image_source,
         focus=state.get("task_instruction"),
     )
+    logger.info("VisionAgent analysis | len=%d | preview=%r", len(analysis), analysis[:160])
     return {
         "vision_analysis": analysis,
         "image": None,
@@ -84,7 +107,8 @@ async def vision_agent_node(state: State) -> dict:
 
 async def search_agent_node(state: State) -> dict:
     """Run search agent and append only its final response to graph state."""
-    result = await _search_agent.ainvoke({"messages": _build_worker_messages(state)})
+    worker_messages = await _build_worker_messages(state)
+    result = await _search_agent.ainvoke({"messages": worker_messages})
     final_message = result["messages"][-1]
     return {
         "messages": [AIMessage(content=final_message.content, name="search_agent")],
@@ -94,7 +118,8 @@ async def search_agent_node(state: State) -> dict:
 
 async def outfit_agent_node(state: State) -> dict:
     """Run outfit styling agent and append only its final response to graph state."""
-    result = await _outfit_agent.ainvoke({"messages": _build_worker_messages(state)})
+    worker_messages = await _build_worker_messages(state)
+    result = await _outfit_agent.ainvoke({"messages": worker_messages})
     final_message = result["messages"][-1]
     return {
         "messages": [AIMessage(content=final_message.content, name="outfit_agent")],

@@ -14,16 +14,19 @@ builder.Services.AddSwaggerGen();
 builder.Services.Configure<LlmGatewayOptions>(
     builder.Configuration.GetSection(LlmGatewayOptions.SectionName));
 
+#pragma warning disable EXTEXP0001
 builder.Services.AddHttpClient<LlmProxyService>(client =>
 {
     client.Timeout = TimeSpan.FromSeconds(120);
 })
+.RemoveAllResilienceHandlers()
 .AddStandardResilienceHandler(options =>
 {
     options.AttemptTimeout.Timeout = TimeSpan.FromSeconds(60);
     options.TotalRequestTimeout.Timeout = TimeSpan.FromSeconds(120);
     options.CircuitBreaker.SamplingDuration = TimeSpan.FromSeconds(120);
 });
+#pragma warning restore EXTEXP0001
 
 var app = builder.Build();
 

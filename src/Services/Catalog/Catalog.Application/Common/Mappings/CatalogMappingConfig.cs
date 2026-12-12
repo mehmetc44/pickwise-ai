@@ -29,6 +29,9 @@ public class CatalogMappingConfig : IRegister
         var preferredColor = parameters != null && parameters.TryGetValue("preferredColor", out var pcol)
             ? pcol as string
             : null;
+        var preferredColors = parameters != null && parameters.TryGetValue("preferredColors", out var pcols)
+            ? pcols as IReadOnlyList<string>
+            : null;
         var similarity = parameters != null && parameters.TryGetValue("similarity", out var psim)
             ? psim as double?
             : null;
@@ -40,7 +43,7 @@ public class CatalogMappingConfig : IRegister
             : null;
 
         var variants = src.Variants.OrderBy(v => v.ProductId).ToList();
-        var rep = ResolveRepresentativeVariant(src, variants, preferredVariantId, preferredColor);
+        var rep = ResolveRepresentativeVariant(src, variants, preferredVariantId, preferredColor, preferredColors);
 
         var colors = variants
             .Select(v => v.Color)
@@ -87,7 +90,8 @@ public class CatalogMappingConfig : IRegister
         ProductModel src,
         IReadOnlyList<ProductVariant> variants,
         string? preferredVariantId,
-        string? preferredColor)
+        string? preferredColor,
+        IReadOnlyList<string>? preferredColors)
     {
         if (!string.IsNullOrWhiteSpace(preferredVariantId))
         {
@@ -95,11 +99,27 @@ public class CatalogMappingConfig : IRegister
             if (byId is not null) return byId;
         }
 
+        var colorCandidates = new List<string>();
         if (!string.IsNullOrWhiteSpace(preferredColor))
+        {
+            colorCandidates.Add(preferredColor.Trim());
+        }
+        if (preferredColors is not null)
+        {
+            foreach (var c in preferredColors)
+            {
+                if (!string.IsNullOrWhiteSpace(c))
+                {
+                    colorCandidates.Add(c.Trim());
+                }
+            }
+        }
+
+        foreach (var candidate in colorCandidates)
         {
             var byColor = variants.FirstOrDefault(v =>
                 v.Color is not null &&
-                v.Color.Contains(preferredColor.Trim(), StringComparison.OrdinalIgnoreCase));
+                v.Color.Contains(candidate, StringComparison.OrdinalIgnoreCase));
             if (byColor is not null) return byColor;
         }
 
@@ -119,6 +139,7 @@ public static class ProductMappingExtensions
         this ProductModel model,
         string? preferredVariantId = null,
         string? preferredColor = null,
+        IReadOnlyList<string>? preferredColors = null,
         double? similarity = null,
         double? rrfScore = null,
         double? rerankScore = null)
@@ -126,6 +147,7 @@ public static class ProductMappingExtensions
         return model.BuildAdapter()
             .AddParameters("preferredVariantId", preferredVariantId!)
             .AddParameters("preferredColor", preferredColor!)
+            .AddParameters("preferredColors", preferredColors!)
             .AddParameters("similarity", similarity!)
             .AddParameters("rrfScore", rrfScore!)
             .AddParameters("rerankScore", rerankScore!)

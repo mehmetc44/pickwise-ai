@@ -20,7 +20,8 @@ public record SearchProductsQuery(
     decimal? MaxPrice = null,
     string SearchMode = "balanced",
     bool UseReranker = true,
-    int? RerankTopN = null
+    int? RerankTopN = null,
+    List<string>? Colors = null
 ) : IRequest<List<ProductDto>>;
 
 public class SearchProductsQueryHandler : IRequestHandler<SearchProductsQuery, List<ProductDto>>
@@ -64,6 +65,7 @@ public class SearchProductsQueryHandler : IRequestHandler<SearchProductsQuery, L
             request.Size,
             request.MinPrice,
             request.MaxPrice,
+            colors: request.Colors,
             cancellationToken);
 
         if (allowedIds.Count == 0)
@@ -140,6 +142,7 @@ public class SearchProductsQueryHandler : IRequestHandler<SearchProductsQuery, L
                 double? sim = simMap.TryGetValue(mgid, out var s) ? s : null;
                 results.Add(modelsMap[mgid].ToDto(
                     preferredColor: request.Color,
+                    preferredColors: request.Colors,
                     similarity: sim,
                     rrfScore: rrfScores[mgid],
                     rerankScore: item.Score));
@@ -154,6 +157,7 @@ public class SearchProductsQueryHandler : IRequestHandler<SearchProductsQuery, L
                 double? sim = simMap.TryGetValue(mgid, out var s) ? s : null;
                 results.Add(modelsMap[mgid].ToDto(
                     preferredColor: request.Color,
+                    preferredColors: request.Colors,
                     similarity: sim,
                     rrfScore: rrfScores[mgid]));
             }
@@ -169,6 +173,7 @@ public class SearchProductsQueryHandler : IRequestHandler<SearchProductsQuery, L
                 double? sim = simMap.TryGetValue(mgid, out var s) ? s : null;
                 return modelsMap[mgid].ToDto(
                     preferredColor: request.Color,
+                    preferredColors: request.Colors,
                     similarity: sim,
                     rrfScore: rrfScores[mgid]);
             })

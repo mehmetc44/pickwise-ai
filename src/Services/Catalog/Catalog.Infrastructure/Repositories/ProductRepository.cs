@@ -142,6 +142,7 @@ public class ProductRepository : IProductRepository
             string? size = null,
             decimal? minPrice = null,
             decimal? maxPrice = null,
+            IReadOnlyList<string>? colors = null,
             CancellationToken cancellationToken = default)
     {
         var vectorLiteral = "[" + string.Join(",", queryVector.Select(x => x.ToString(CultureInfo.InvariantCulture))) + "]";
@@ -167,10 +168,32 @@ public class ProductRepository : IProductRepository
         }
 
         var variantParts = new List<string>();
-        if (!string.IsNullOrWhiteSpace(color))
+        var colorTerms = new List<string>();
+        var seenColors = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        if (!string.IsNullOrWhiteSpace(color) && seenColors.Add(color.Trim()))
         {
-            variantParts.Add("pv.color ILIKE @color");
-            parameters.Add(new("color", $"%{color.Trim()}%"));
+            colorTerms.Add(color.Trim());
+        }
+        if (colors is not null)
+        {
+            foreach (var c in colors)
+            {
+                if (!string.IsNullOrWhiteSpace(c) && seenColors.Add(c.Trim()))
+                {
+                    colorTerms.Add(c.Trim());
+                }
+            }
+        }
+        if (colorTerms.Count > 0)
+        {
+            var colorPredicates = new List<string>(colorTerms.Count);
+            for (var i = 0; i < colorTerms.Count; i++)
+            {
+                var paramName = $"color{i}";
+                colorPredicates.Add($"pv.color ILIKE @{paramName}");
+                parameters.Add(new(paramName, $"%{colorTerms[i]}%"));
+            }
+            variantParts.Add($"({string.Join(" OR ", colorPredicates)})");
         }
         if (!string.IsNullOrWhiteSpace(size))
         {
@@ -292,6 +315,17 @@ public class ProductRepository : IProductRepository
             .ToListAsync(cancellationToken);
 
         return models.ToDictionary(m => m.ModelGroupId);
+    }
+
+    public async Task<IReadOnlyList<string>> GetDistinctColorsAsync(CancellationToken cancellationToken = default)
+    {
+        return await _context.ProductVariants
+            .AsNoTracking()
+            .Where(v => v.Color != null && v.Color.Trim() != "")
+            .Select(v => v.Color!.Trim())
+            .Distinct()
+            .OrderBy(c => c)
+            .ToListAsync(cancellationToken);
     }
 
     private async Task<List<string>> GetModelIdsBySizeAsync(string size, CancellationToken cancellationToken)

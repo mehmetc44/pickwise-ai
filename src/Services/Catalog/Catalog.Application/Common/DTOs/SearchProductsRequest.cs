@@ -13,6 +13,7 @@ public record SearchProductsRequest(
     decimal? MaxPrice = null,
     string SearchMode = "balanced",
     bool UseReranker = true,
-    int? RerankTopN = null
+    int? RerankTopN = null,
+    List<string>? Colors = null
 );
 

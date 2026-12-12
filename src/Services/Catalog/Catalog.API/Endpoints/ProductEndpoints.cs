@@ -1,6 +1,7 @@
 namespace Catalog.API.Endpoints;
 
 using Catalog.Application.Common.DTOs;
+using Catalog.Application.Products.Queries.GetColors;
 using Catalog.Application.Products.Queries.GetProductById;
 using Catalog.Application.Products.Queries.GetProducts;
 using Catalog.Application.Products.Queries.SearchProducts;
@@ -32,7 +33,8 @@ public static class ProductEndpoints
                 MaxPrice: request.MaxPrice,
                 SearchMode: request.SearchMode,
                 UseReranker: request.UseReranker,
-                RerankTopN: request.RerankTopN
+                RerankTopN: request.RerankTopN,
+                Colors: request.Colors
             );
 
             var result = await sender.Send(query, ct);
@@ -77,7 +79,16 @@ public static class ProductEndpoints
         .WithName("GetProducts")
         .WithSummary("Ürün modellerini varyantlarıyla birlikte sayfalı, filtreli ve sıralı listeler.");
 
-        // 3. Get single product/model details (accepts product_id or model_group_id)
+        // 3. List distinct product colors available in the catalog
+        group.MapGet("/colors", async (ISender sender, CancellationToken ct = default) =>
+        {
+            var colors = await sender.Send(new GetColorsQuery(), ct);
+            return Results.Ok(colors);
+        })
+        .WithName("GetProductColors")
+        .WithSummary("Katalogda bulunan tüm benzersiz ürün renklerini listeler.");
+
+        // 4. Get single product/model details (accepts product_id or model_group_id)
         group.MapGet("/{id}", async (string id, ISender sender, CancellationToken ct = default) =>
         {
             var result = await sender.Send(new GetProductByIdQuery(id), ct);

@@ -31,7 +31,10 @@ public interface IProductRepository
             string? size = null,
             decimal? minPrice = null,
             decimal? maxPrice = null,
+            IReadOnlyList<string>? colors = null,
             CancellationToken cancellationToken = default);
+
+    Task<IReadOnlyList<string>> GetDistinctColorsAsync(CancellationToken cancellationToken = default);
 
     Task<IReadOnlyList<string>> SearchKeywordCandidatesAsync(
         string query,
