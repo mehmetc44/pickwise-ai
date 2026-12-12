@@ -2,7 +2,11 @@ from langchain_openai import ChatOpenAI
 from app.config import settings
 
 
-def get_llm(model: str | None = None, temperature: float = 0.0) -> ChatOpenAI:
+def get_llm(
+    model: str | None = None,
+    temperature: float = 0.0,
+    max_tokens: int | None = None,
+) -> ChatOpenAI:
     """Create a ChatOpenAI client routed through LLMGateway."""
     return ChatOpenAI(
         model=model or settings.default_model,
@@ -10,4 +14,5 @@ def get_llm(model: str | None = None, temperature: float = 0.0) -> ChatOpenAI:
         api_key="llmgateway",
         base_url=settings.llm_gateway_url,
         temperature=temperature,
+        max_tokens=max_tokens,
     )

@@ -6,3 +6,7 @@ class ChatResponse(BaseModel):
 
     reply: str = Field(description="Final assistant message.")
     handled_by: str = Field(description="Name of the agent that produced the final reply.")
+    product_ids: list[str] = Field(
+        default_factory=list,
+        description="Catalog product IDs recommended in this turn.",
+    )

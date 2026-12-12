@@ -1,28 +1,42 @@
-import { Component, ElementRef, ViewChild, AfterViewChecked } from '@angular/core';
+import { Component, ElementRef, ViewChild, AfterViewChecked, inject, ChangeDetectorRef } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
+import { RouterLink } from '@angular/router';
+import { catchError, forkJoin, of } from 'rxjs';
+import { Product } from '../../data/seed-data';
+import { AssistantService } from '../../services/assistant';
+import { ProductService } from '../../services/product';
 
 export interface ChatMessage {
   id: string;
   sender: 'user' | 'bot';
   text: string;
   time: string;
+  imageUrl?: string;
+  products?: Product[];
   suggestions?: string[];
 }
 
 @Component({
   selector: 'app-chatbot',
   standalone: true,
-  imports: [CommonModule, FormsModule],
+  imports: [CommonModule, FormsModule, RouterLink],
   templateUrl: './chatbot.html',
   styleUrls: ['./chatbot.css']
 })
 export class Chatbot implements AfterViewChecked {
+  private assistantService = inject(AssistantService);
+  private productService = inject(ProductService);
+  private cdr = inject(ChangeDetectorRef);
   @ViewChild('messagesContainer') private messagesContainer!: ElementRef;
+  @ViewChild('imageInput') private imageInput?: ElementRef<HTMLInputElement>;
 
   isOpen = false;
+  isExpanded = false;
   isTyping = false;
   userMessage = '';
+  selectedImage: string | null = null;
+  selectedImageName = '';
   hasUnread = true;
 
   messages: ChatMessage[] = [
@@ -47,66 +61,107 @@ export class Chatbot implements AfterViewChecked {
     }
   }
 
+  toggleExpand(): void {
+    this.isExpanded = !this.isExpanded;
+    setTimeout(() => this.scrollToBottom(), 50);
+  }
+
+  onImageSelected(event: Event): void {
+    const input = event.target as HTMLInputElement;
+    const file = input.files?.[0];
+    if (!file || !file.type.startsWith('image/')) return;
+
+    this.selectedImageName = file.name;
+    const reader = new FileReader();
+    reader.onload = () => {
+      if (typeof reader.result === 'string') {
+        this.selectedImage = reader.result;
+        this.cdr.markForCheck();
+      }
+    };
+    reader.readAsDataURL(file);
+    input.value = '';
+  }
+
+  removeSelectedImage(): void {
+    this.selectedImage = null;
+    this.selectedImageName = '';
+  }
+
   sendMessage(textToSend?: string): void {
-    const text = (textToSend || this.userMessage).trim();
-    if (!text || this.isTyping) return;
+    const rawText = (textToSend || this.userMessage).trim();
+    const imageToSend = textToSend ? null : this.selectedImage;
+    if ((!rawText && !imageToSend) || this.isTyping) return;
+
+    const text = rawText || 'Bu görseli analiz edip benzer ürünleri önerir misin?';
 
     // Kullanıcı mesajını ekle
     this.messages.push({
       id: Date.now().toString(),
       sender: 'user',
       text: text,
-      time: this.getCurrentTime()
+      time: this.getCurrentTime(),
+      imageUrl: imageToSend ?? undefined
     });
 
     this.userMessage = '';
+    if (!textToSend) {
+      this.removeSelectedImage();
+    }
     this.isTyping = true;
     setTimeout(() => this.scrollToBottom(), 50);
 
-    // AI Yanıt Simülasyonu (İleride Search.API / Agent servisine bağlanacak)
-    setTimeout(() => {
-      this.isTyping = false;
-      this.messages.push(this.generateResponse(text));
-      setTimeout(() => this.scrollToBottom(), 50);
-    }, 1000);
+    this.assistantService.sendMessage(text, imageToSend).subscribe({
+      next: (res) => {
+        const ids = res.product_ids ?? [];
+        if (ids.length === 0) {
+          this.isTyping = false;
+          this.messages.push({
+            id: (Date.now() + 1).toString(),
+            sender: 'bot',
+            text: res.reply,
+            time: this.getCurrentTime()
+          });
+          this.cdr.markForCheck();
+          setTimeout(() => this.scrollToBottom(), 50);
+          return;
+        }
+
+        // Fetch full product cards from Catalog.API using the recommended IDs
+        forkJoin(
+          ids.map((id) =>
+            this.productService.getProductById(id).pipe(catchError(() => of(null)))
+          )
+        ).subscribe((fetched) => {
+          this.isTyping = false;
+          const products = fetched.filter((p): p is Product => p !== null);
+          this.messages.push({
+            id: (Date.now() + 1).toString(),
+            sender: 'bot',
+            text: res.reply,
+            time: this.getCurrentTime(),
+            products: products.length > 0 ? products : undefined
+          });
+          this.cdr.markForCheck();
+          setTimeout(() => this.scrollToBottom(), 50);
+        });
+      },
+      error: () => {
+        this.isTyping = false;
+        this.messages.push({
+          id: (Date.now() + 1).toString(),
+          sender: 'bot',
+          text: 'Üzgünüm, şu an asistan servisine bağlanamıyorum. Lütfen servislerin çalıştığından emin olup tekrar dene.',
+          time: this.getCurrentTime()
+        });
+        this.cdr.markForCheck();
+        setTimeout(() => this.scrollToBottom(), 50);
+      }
+    });
   }
 
   selectSuggestion(suggestion: string): void {
     this.sendMessage(suggestion);
-  }
-
-  private generateResponse(userText: string): ChatMessage {
-    const lower = userText.toLowerCase();
-    let reply = 'Talebinizi aldım! Akıllı arama modelimiz üzerinde semantik eşleştirme yapıyorum...';
-    let suggestions: string[] | undefined = undefined;
-
-    if (lower.includes('kulaklık') || lower.includes('bluetooth') || lower.includes('kablosuz')) {
-      reply = 'Semantik arama sonuçlarına göre senin için en popüler kulaklıkları buldum:\n\n' +
-              '🎧 Sony WH-CH520 — 1.499 TL (4.8 ★)\n' +
-              '🎧 JBL Tune 520BT — 1.699 TL (4.7 ★)\n\n' +
-              'Detaylı özellikler veya fiyata göre sıralama ister misin?';
-      suggestions = ['Sony özelliklerini göster', 'Fiyata göre sırala', 'Başka ürün ara'];
-    } else if (lower.includes('kategori') || lower.includes('popüler')) {
-      reply = 'Şu an platformumuzda en çok ilgi gören kategoriler:\n\n' +
-              '• 📱 Elektronik & Aksesuar\n' +
-              '• 👗 Kadın / Erkek Moda\n' +
-              '• 🏠 Ev & Yaşam\n\n' +
-              'Hangi kategoriye göz atmak istersin?';
-      suggestions = ['Elektronik ürünleri', 'Giyim kategorisi'];
-    } else if (lower.includes('giyim') || lower.includes('tişört') || lower.includes('elbise')) {
-      reply = 'Trend giyim ürünlerinden bazı öneriler:\n\n' +
-              '👕 Basic Pamuklu Tişört Siyah — 299 TL\n' +
-              '👖 Slim Fit Denim Pantolon — 749 TL\n\n' +
-              'Belirli bir beden veya renk arıyor musun?';
-    }
-
-    return {
-      id: (Date.now() + 1).toString(),
-      sender: 'bot',
-      text: reply,
-      time: this.getCurrentTime(),
-      suggestions
-    };
   }
 
   private getCurrentTime(): string {

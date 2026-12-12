@@ -5,6 +5,7 @@ from langchain_core.messages import HumanMessage
 from app.dtos.chat_request import ChatRequest
 from app.dtos.chat_response import ChatResponse
 from app.graph.workflow import assistant_graph
+from app.helpers.reply_parser import extract_product_ids
 
 router = APIRouter()
 
@@ -30,8 +31,10 @@ async def chat(request: ChatRequest) -> ChatResponse:
         }
     )
     final_message = result["messages"][-1]
+    clean_reply, product_ids = extract_product_ids(str(final_message.content))
 
     return ChatResponse(
-        reply=str(final_message.content),
+        reply=clean_reply,
         handled_by=final_message.name or "assistant",
+        product_ids=product_ids,
     )

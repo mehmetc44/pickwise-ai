@@ -9,7 +9,7 @@ class VisionAgent:
     """Pure VLM image analysis agent decoupled from LangGraph state."""
 
     def __init__(self) -> None:
-        self._llm = get_llm(model="vision", temperature=0.1)
+        self._llm = get_llm(model="vision", temperature=0.1, max_tokens=600)
 
     async def analyze(self, image_source: str, focus: str | None = None) -> str:
         """Resize the image and produce a structured Turkish fashion/product description."""

@@ -35,7 +35,8 @@ var retrievalApi = builder.AddExecutable(
 
 var llmGateway = builder.AddProject("llm-gateway", "../../Gateways/LLMGateway/LLMGateway.csproj")
                         .WithEnvironment("OPENROUTER_API_KEY", Environment.GetEnvironmentVariable("OPENROUTER_API_KEY") ?? "")
-                        .WithEnvironment("DEEPSEEK_API_KEY", Environment.GetEnvironmentVariable("DEEPSEEK_API_KEY") ?? "");
+                        .WithEnvironment("DEEPSEEK_API_KEY", Environment.GetEnvironmentVariable("DEEPSEEK_API_KEY") ?? "")
+                        .WithEnvironment("NVIDIA_API_KEY", Environment.GetEnvironmentVariable("NVIDIA_API_KEY") ?? "");
 
 // Python AI Assistant Service (LangGraph Supervisor + SearchAgent — run via uv)
 var assistantDir = Path.GetFullPath(Path.Combine(builder.AppHostDirectory, "../../Services/AI/Assistant.API"));
