@@ -149,8 +149,16 @@ Aspire starts all .NET, Python, and Angular services together and launches the A
 
 ## Documentation
 
-Detailed system architecture diagrams, design decisions, and deep-dive guides are planned under `docs/`. In the meantime, module-specific documentation is available here:
+### Architecture & Design Guides
+- [System Architecture & Polyglot Orchestration](docs/architecture.md)
+- [Three-Stage Hybrid Product Search](docs/hybrid-search.md)
+- [Multi-Agent Shopping Assistant](docs/multi-agent-workflow.md)
+- [Centralized LLM Gateway](docs/llm-gateway.md)
+- [Catalog Data Model & Clean Architecture](docs/data-model.md)
+- [Local Development, Offline Models & Operations](docs/development-and-models.md)
+- [Roadmap & Evolution](docs/roadmap.md)
 
+### Module READMEs
 - [LLMGateway](src/Gateways/LLMGateway/README.md)
 - [Retrieval.API](src/Services/AI/Retrieval.API/README.md)
 - [Local AI Models](models/README.md)
