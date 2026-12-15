@@ -1,11 +1,16 @@
+import logging
+from uuid import uuid4
+
 from fastapi import APIRouter
 from fastapi.responses import RedirectResponse
 from langchain_core.messages import HumanMessage
 
 from app.dtos.chat_request import ChatRequest
 from app.dtos.chat_response import ChatResponse
-from app.graph.workflow import assistant_graph
+from app.graph.workflow import chat_graph
 from app.helpers.reply_parser import extract_product_ids
+
+logger = logging.getLogger("uvicorn.error")
 
 router = APIRouter()
 
@@ -23,18 +28,38 @@ def health() -> dict[str, str]:
 
 @router.post("/chat", response_model=ChatResponse, summary="Chat with the AI Assistant")
 async def chat(request: ChatRequest) -> ChatResponse:
-    """Invoke the LangGraph workflow for a single user turn."""
-    result = await assistant_graph.ainvoke(
-        {
-            "messages": [HumanMessage(content=request.message)],
-            "image": request.image,
-        }
+    """Invoke the checkpointed LangGraph workflow with multi-turn thread memory."""
+    thread_id = (request.thread_id or "").strip() or str(uuid4())
+    logger.info(
+        "POST /chat | thread_id=%s | message=%r | has_image=%s | image_len=%d",
+        thread_id,
+        request.message[:80],
+        bool(request.image),
+        len(request.image) if request.image else 0,
     )
-    final_message = result["messages"][-1]
-    clean_reply, product_ids = extract_product_ids(str(final_message.content))
 
-    return ChatResponse(
-        reply=clean_reply,
-        handled_by=final_message.name or "assistant",
-        product_ids=product_ids,
-    )
+    try:
+        result = await chat_graph.ainvoke(
+            {
+                "messages": [HumanMessage(content=request.message)],
+                "image": request.image,
+            },
+            config={"configurable": {"thread_id": thread_id}},
+        )
+        final_message = result["messages"][-1]
+        clean_reply, product_ids = extract_product_ids(str(final_message.content))
+
+        return ChatResponse(
+            thread_id=thread_id,
+            reply=clean_reply,
+            handled_by=final_message.name or "assistant",
+            product_ids=product_ids,
+        )
+    except Exception as exc:
+        logger.exception("POST /chat failed | thread_id=%s | error=%s", thread_id, exc)
+        return ChatResponse(
+            thread_id=thread_id,
+            reply="Üzgünüm, şu an yapay zeka servisinde geçici bir sorun oluştu. Lütfen birkaç saniye sonra tekrar dener misin?",
+            handled_by="system",
+            product_ids=[],
+        )

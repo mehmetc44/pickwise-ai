@@ -1,3 +1,4 @@
+from langgraph.checkpoint.memory import MemorySaver
 from langgraph.graph import END, START, StateGraph
 
 from app.graph.nodes import (
@@ -9,7 +10,7 @@ from app.graph.nodes import (
 from app.graph.state import State
 
 
-def build_graph():
+def build_graph(use_checkpointer: bool = False):
     """Wire supervisor, vision, search, and outfit nodes into the LangGraph workflow."""
     builder = StateGraph(State)
 
@@ -35,7 +36,12 @@ def build_graph():
     builder.add_edge("search_agent", END)
     builder.add_edge("outfit_agent", END)
 
-    return builder.compile()
+    checkpointer = MemorySaver() if use_checkpointer else None
+    return builder.compile(checkpointer=checkpointer)
 
 
-assistant_graph = build_graph()
+# Used by LangGraph Studio (Studio injects its own checkpointer automatically)
+assistant_graph = build_graph(use_checkpointer=False)
+
+# Used by FastAPI /chat endpoint for multi-turn conversation memory
+chat_graph = build_graph(use_checkpointer=True)

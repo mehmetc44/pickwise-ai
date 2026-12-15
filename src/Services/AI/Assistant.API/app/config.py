@@ -30,5 +30,8 @@ class Settings(BaseSettings):
     vision_max_image_size: int = 768
     vision_jpeg_quality: int = 85
 
+    # Max number of recent conversation messages sent to LLMs per turn
+    max_history_messages: int = 12
+
 
 settings = Settings()

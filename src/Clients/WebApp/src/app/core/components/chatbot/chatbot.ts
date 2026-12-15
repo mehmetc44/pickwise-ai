@@ -38,9 +38,12 @@ export class Chatbot implements AfterViewChecked {
   selectedImage: string | null = null;
   selectedImageName = '';
   hasUnread = true;
+  threadId: string | null = null;
 
-  messages: ChatMessage[] = [
-    {
+  messages: ChatMessage[] = [this.createWelcomeMessage()];
+
+  private createWelcomeMessage(): ChatMessage {
+    return {
       id: 'welcome',
       sender: 'bot',
       text: 'Merhaba! 👋 Ben Agentic Alışveriş Danışmanın. Bütçene veya zevkine göre ürün arayabilir, en popüler kategorileri sorabilirsin. Sana nasıl yardımcı olabilirim?',
@@ -50,8 +53,18 @@ export class Chatbot implements AfterViewChecked {
         '👕 Popüler giyim ürünleri',
         '🏷️ En çok satan kategoriler'
       ]
-    }
-  ];
+    };
+  }
+
+  startNewChat(): void {
+    if (this.isTyping) return;
+    // Reset threadId so the next message starts a fresh checkpointer session
+    this.threadId = null;
+    this.messages = [this.createWelcomeMessage()];
+    this.userMessage = '';
+    this.removeSelectedImage();
+    this.cdr.markForCheck();
+  }
 
   toggleChat(): void {
     this.isOpen = !this.isOpen;
@@ -111,8 +124,11 @@ export class Chatbot implements AfterViewChecked {
     this.isTyping = true;
     setTimeout(() => this.scrollToBottom(), 50);
 
-    this.assistantService.sendMessage(text, imageToSend).subscribe({
+    this.assistantService.sendMessage(text, imageToSend, this.threadId).subscribe({
       next: (res) => {
+        if (res.thread_id) {
+          this.threadId = res.thread_id;
+        }
         const ids = res.product_ids ?? [];
         if (ids.length === 0) {
           this.isTyping = false;

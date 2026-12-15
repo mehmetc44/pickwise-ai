@@ -5,6 +5,7 @@ from app.agents.outfit_agent import create_outfit_agent
 from app.agents.search_agent import create_search_agent
 from app.agents.supervisor_agent import SupervisorAgent
 from app.agents.vision_agent import VisionAgent
+from app.config import settings
 from app.graph.state import State
 from app.helpers.catalog_colors import get_catalog_colors
 
@@ -22,9 +23,17 @@ _TOOL_TO_NODE = {
 }
 
 
+def _trim_history(messages: list[BaseMessage]) -> list[BaseMessage]:
+    """Keep only the most recent N messages to prevent token bloat in multi-turn chats."""
+    limit = settings.max_history_messages
+    if limit > 0 and len(messages) > limit:
+        return list(messages[-limit:])
+    return list(messages)
+
+
 async def _build_worker_messages(state: State) -> list[BaseMessage]:
     """Attach supervisor's enriched task_instruction and live catalog colors for worker agents."""
-    messages = list(state["messages"])
+    messages = _trim_history(state["messages"])
     colors = await get_catalog_colors()
 
     context_parts = [f"[Katalogdaki Mevcut Renkler]: {', '.join(colors)}"]
@@ -59,7 +68,7 @@ async def supervisor_node(state: State) -> dict:
         }
 
     ai_message = await _supervisor.route(
-        messages=state["messages"],
+        messages=_trim_history(state["messages"]),
         has_new_image=False,
         vision_analysis=state.get("vision_analysis"),
     )
@@ -94,15 +103,25 @@ async def vision_agent_node(state: State) -> dict:
     if not image_source:
         return {"vision_analysis": None}
 
-    analysis = await _vision_agent.analyze(
-        image_source=image_source,
-        focus=state.get("task_instruction"),
-    )
-    logger.info("VisionAgent analysis | len=%d | preview=%r", len(analysis), analysis[:160])
-    return {
-        "vision_analysis": analysis,
-        "image": None,
-    }
+    try:
+        analysis = await _vision_agent.analyze(
+            image_source=image_source,
+            focus=state.get("task_instruction"),
+        )
+        logger.info("VisionAgent analysis | len=%d | preview=%r", len(analysis), analysis[:160])
+        return {
+            "vision_analysis": analysis,
+            "image": None,
+        }
+    except Exception as exc:
+        logger.exception("VisionAgent failed: %s", exc)
+        return {
+            "vision_analysis": (
+                "[GÖRSEL ANALİZ HATASI]: Görsel analiz servisi şu an yanıt veremedi. "
+                "Kullanıcıya görselin geçici bir sorun nedeniyle incelenemediğini ve ürününü kısaca yazarak arayabileceğini nazikçe bildir."
+            ),
+            "image": None,
+        }
 
 
 async def search_agent_node(state: State) -> dict:

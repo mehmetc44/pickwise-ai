@@ -1,8 +1,11 @@
 import asyncio
+import logging
 import httpx
 from langchain_core.tools import tool
 from app.config import settings
 from app.helpers.product_formatter import compact_product
+
+logger = logging.getLogger("uvicorn.error")
 
 # Limit concurrent GPU-heavy hybrid search requests to prevent VRAM contention & timeouts
 _SEARCH_SEMAPHORE = asyncio.Semaphore(2)
@@ -39,22 +42,37 @@ async def search_products(query: str, colors: list[str] | None = None) -> dict:
         "rerankTopN": settings.search_rerank_top_n,
     }
 
-    if clean_colors:
-        filtered_payload = {**base_payload, "colors": clean_colors}
-        raw_products = await _post_search(filtered_payload)
-        if raw_products:
-            products = [compact_product(p) for p in raw_products]
-            return {"count": len(products), "products": products}
+    try:
+        if clean_colors:
+            filtered_payload = {**base_payload, "colors": clean_colors}
+            raw_products = await _post_search(filtered_payload)
+            if raw_products:
+                products = [compact_product(p) for p in raw_products]
+                return {"count": len(products), "products": products}
 
-        # Auto-relax color filter once when strict SQL color matching returns 0 items
+            # Auto-relax color filter once when strict SQL color matching returns 0 items
+            raw_products = await _post_search(base_payload)
+            products = [compact_product(p) for p in raw_products]
+            return {
+                "count": len(products),
+                "products": products,
+                "color_filter_relaxed": True,
+            }
+
         raw_products = await _post_search(base_payload)
         products = [compact_product(p) for p in raw_products]
+        return {"count": len(products), "products": products}
+    except httpx.TimeoutException:
+        logger.warning("Catalog.API search timed out | query=%r", query)
         return {
-            "count": len(products),
-            "products": products,
-            "color_filter_relaxed": True,
+            "count": 0,
+            "products": [],
+            "error": "Katalog arama servisi zaman aşımına uğradı. Kullanıcıya biraz sonra tekrar denemesini söyle.",
         }
-
-    raw_products = await _post_search(base_payload)
-    products = [compact_product(p) for p in raw_products]
-    return {"count": len(products), "products": products}
+    except httpx.HTTPError as exc:
+        logger.warning("Catalog.API search failed | query=%r | error=%s", query, exc)
+        return {
+            "count": 0,
+            "products": [],
+            "error": "Katalog servisine şu an ulaşılamıyor. Kullanıcıya geçici bir bağlantı sorunu olduğunu bildir.",
+        }
