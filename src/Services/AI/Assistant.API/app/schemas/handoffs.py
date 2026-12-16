@@ -10,10 +10,14 @@ class delegate_to_vision(BaseModel):
 
 
 class delegate_to_search(BaseModel):
-    """Katalogda tekil ürün, alternatif veya hediye aramak için uzman Search Agent'a devreder."""
+    """Katalogda tekil ürün, alternatif, hediye aramak veya daha önce önerilen bir ürünün renk/beden/numara/stok/detay varyantlarını sorgulamak için uzman Search Agent'a devreder."""
 
     query: str = Field(
-        description="Kullanıcının isteğini (ve varsa görsel analizinden gelen ürün/stil detaylarını) özetleyen net Türkçe arama metni."
+        description=(
+            "Kullanıcının isteğini özetleyen net Türkçe arama veya varyant kontrol metni. "
+            "Daha önce gösterilen bir ürünün rengi, bedeni/numarası, stoğu veya detayı soruluyorsa, "
+            "ürünün geçmişteki ID'sini (örn. [PRODUCT_IDS: ...] içinden) ve adını mutlaka dahil et."
+        )
     )
 
 

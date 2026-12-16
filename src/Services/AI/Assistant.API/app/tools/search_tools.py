@@ -3,7 +3,7 @@ import logging
 import httpx
 from langchain_core.tools import tool
 from app.config import settings
-from app.helpers.product_formatter import compact_product
+from app.helpers.product_formatter import compact_product, compact_product_details
 
 logger = logging.getLogger("uvicorn.error")
 
@@ -75,4 +75,43 @@ async def search_products(query: str, colors: list[str] | None = None) -> dict:
             "count": 0,
             "products": [],
             "error": "Katalog servisine şu an ulaşılamıyor. Kullanıcıya geçici bir bağlantı sorunu olduğunu bildir.",
+        }
+
+
+@tool
+async def get_product_details(product_id: str) -> dict:
+    """Belirli bir ürünün tüm renk varyantlarını, her rengin kendi beden/numara seçeneklerini (S, M, XL, 43, Tek Beden vb.), fiyatını, stok durumunu, kumaşını ve her varyanta ait gerçek productId değerini tek çağrıda getirir.
+
+    Kullanıcı daha önce önerilen bir ürünün farklı rengini, bedenini/numarasını, stok durumunu veya kumaş/detay bilgisini sorduğunda çağır.
+    Args:
+        product_id: Detayı ve varyantları sorgulanacak ürünün katalog ID'si (productId veya modelGroupId).
+    """
+    clean_id = (product_id or "").strip()
+    if not clean_id:
+        return {"found": False, "error": "Geçerli bir ürün ID'si belirtilmedi."}
+
+    try:
+        async with httpx.AsyncClient(timeout=15.0) as client:
+            response = await client.get(f"{settings.catalog_api_url}/products/{clean_id}")
+            if response.status_code == 404:
+                return {
+                    "found": False,
+                    "product_id": clean_id,
+                    "error": f"'{clean_id}' ID'li ürün katalogda bulunamadı.",
+                }
+            response.raise_for_status()
+            return {"found": True, "product": compact_product_details(response.json())}
+    except httpx.TimeoutException:
+        logger.warning("Catalog.API product detail timed out | product_id=%r", clean_id)
+        return {
+            "found": False,
+            "product_id": clean_id,
+            "error": "Ürün detay servisi zaman aşımına uğradı. Kullanıcıya biraz sonra tekrar denemesini söyle.",
+        }
+    except httpx.HTTPError as exc:
+        logger.warning("Catalog.API product detail failed | product_id=%r | error=%s", clean_id, exc)
+        return {
+            "found": False,
+            "product_id": clean_id,
+            "error": "Ürün detay servisine şu an ulaşılamıyor. Kullanıcıya geçici bir bağlantı sorunu olduğunu bildir.",
         }
