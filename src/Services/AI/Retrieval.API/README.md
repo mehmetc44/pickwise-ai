@@ -1,30 +1,31 @@
 # Retrieval.API
 
-Bi-Encoder (`Trendyol/TY-ecomm-embed-multilingual-base-v1.2.0`) ve Cross-Encoder (`Trendyol/TY-ecomm-asure-relevance`) modellerini GPU/CPU üzerinde sunan TEI uyumlu AI servisi.
+TEI-compatible AI service serving the Bi-Encoder (`Trendyol/TY-ecomm-embed-multilingual-base-v1.2.0`) and Cross-Encoder (`Trendyol/TY-ecomm-asure-relevance`) models on GPU or CPU.
 
-## Klasör Yapısı
+## Folder Structure
 
 ```text
 app/
-├── main.py                        # Uygulama giriş noktası (lifespan + router)
-├── endpoints.py                   # HTTP uçları (/, /embed, /rerank, /health, /info)
-├── schemas/                       # Request / Response DTO modelleri (her sınıf ayrı dosyada)
+├── main.py                        # Application entry point (lifespan + router)
+├── endpoints.py                   # HTTP routes (/, /embed, /rerank, /health, /info)
+├── schemas/                       # Request / response DTO models (one class per file)
 │   ├── embed_request.py
 │   ├── rerank_request.py
 │   ├── rerank_item.py
 │   ├── health_response.py
 │   └── info_response.py
-├── config.py                      # .env ayarları
+├── config.py                      # .env settings
 └── services/
-    ├── embedder_service.py        # Bi-Encoder yükleme ve vektör üretimi
-    └── reranker_service.py        # Cross-Encoder yükleme ve yeniden sıralama
+    ├── embedder_service.py        # Bi-Encoder loading and vector generation
+    └── reranker_service.py        # Cross-Encoder loading and reranking
 ```
 
-## Uçlar (Endpoints)
+## Endpoints
 
-- **`GET /`** → Doğrudan **Swagger UI** (`/docs`) arayüzüne yönlendirir.
+- **`GET /`** -> Redirects directly to **Swagger UI** (`/docs`).
 
 ### `POST /embed`
+
 ```json
 {
   "inputs": ["askısız bordo elbise"],
@@ -32,9 +33,11 @@ app/
   "truncate": true
 }
 ```
-Yanıt: `[[0.0123, -0.0456, ...]]` (768 boyutlu birim vektör listesi)
+
+Response: `[[0.0123, -0.0456, ...]]` (list of 768-dimensional unit vectors)
 
 ### `POST /rerank`
+
 ```json
 {
   "query": "askısız bordo elbise",
@@ -42,7 +45,9 @@ Yanıt: `[[0.0123, -0.0456, ...]]` (768 boyutlu birim vektör listesi)
   "truncate": true
 }
 ```
-Yanıt (skora göre azalan sırada):
+
+Response (sorted by score descending):
+
 ```json
 [
   { "index": 1, "score": 0.9378 },
@@ -50,5 +55,6 @@ Yanıt (skora göre azalan sırada):
 ]
 ```
 
-### `GET /health` ve `GET /info`
-Servisin model yükleme durumunu, cihazı (`cuda` / `cpu`) ve vektör boyutunu döndürür.
+### `GET /health` and `GET /info`
+
+Returns model loading status, active device (`cuda` / `cpu`), and embedding vector dimension.

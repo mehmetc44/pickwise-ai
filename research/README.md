@@ -1,11 +1,22 @@
-# PickWise AI — Research (Ar-Ge & Değerlendirme)
+# PickWise AI — Research (R&D & Evaluation)
 
-Bu klasör yalnızca arama kalitesi ölçümleri, model karşılaştırmaları ve görsel-dil modeli (VLM) deneyleri içindir.
+This directory is dedicated to retrieval quality evaluation, model comparisons, and Vision-Language Model (VLM) experiments.
 
-## Klasör Yapısı
+## Folder Structure
 
-* **[retrieval-eval/](file:///home/mehmet/Desktop/AgenticCommerce/research/retrieval-eval/explorer_app.py):**
-  * `explorer_app.py`: `archive/shared/data/koton_models.csv` üzerinde `Embedding`, `BM25`, `Weighted RRF` ve `Cross-Encoder` (`Trendyol/TY-ecomm-asure-relevance`, `BAAI/bge-reranker-v2-m3`) kıyaslamaları ile `golden_queries.json` (`Recall@10`, `MRR@5`) test arayüzü.
-  * Başlatma: `archive/.venv/bin/streamlit run research/retrieval-eval/explorer_app.py`
-* **[vision/](file:///home/mehmet/Desktop/AgenticCommerce/research/vision/test_VL.py):**
-  * `test_VL.py`: Görsel-Dil Modeli (VLM) ile kıyafet analizi ve görsel arama denemeleri.
+- **[retrieval-eval/](retrieval-eval/explorer_app.py):**
+  - `explorer_app.py`: Streamlit UI comparing `Embedding`, `BM25`, `Weighted RRF`, and `Cross-Encoder` (`Trendyol/TY-ecomm-asure-relevance`, `BAAI/bge-reranker-v2-m3`) over `archive/shared/data/koton_models.csv`, plus `golden_queries.json` (`Recall@10`, `MRR@5`) evaluation.
+  - Launch from repo root:
+    ```bash
+    archive/.venv/bin/python -m streamlit run research/retrieval-eval/explorer_app.py
+    ```
+  - CPU-only fallback (when `Retrieval.API` already occupies GPU VRAM):
+    ```bash
+    CUDA_VISIBLE_DEVICES="" archive/.venv/bin/python -m streamlit run research/retrieval-eval/explorer_app.py
+    ```
+- **[vision/](vision/app.py):**
+  - `app.py`: Streamlit VLM clothing analysis UI powered by NVIDIA NIM (reads `NVIDIA_API_KEY` from `research/vision/.env`).
+  - Launch from repo root:
+    ```bash
+    archive/.venv/bin/python -m streamlit run research/vision/app.py --server.port 8502
+    ```
