@@ -1,8 +1,14 @@
 import asyncio
 import logging
+from typing import Literal
 import httpx
 from langchain_core.tools import tool
 from app.config import settings
+from app.helpers.filter_normalizer import (
+    normalize_gender,
+    normalize_price_range,
+    normalize_size,
+)
 from app.helpers.product_formatter import compact_product, compact_product_details
 
 logger = logging.getLogger("uvicorn.error")
@@ -24,23 +30,44 @@ async def _post_search(payload: dict) -> list[dict]:
 
 
 @tool
-async def search_products(query: str, colors: list[str] | None = None) -> dict:
-    """Katalogda doğal dil + hibrit arama (Bi-Encoder + Türkçe FTS + Cross-Encoder Reranker) ve opsiyonel çoklu renk SQL filtresiyle ürün arar.
+async def search_products(
+    query: str,
+    colors: list[str] | None = None,
+    gender: Literal["Kadın", "Erkek"] | None = None,
+    size: str | None = None,
+    min_price: float | None = None,
+    max_price: float | None = None,
+) -> dict:
+    """Katalogda hibrit arama (Bi-Encoder + Türkçe FTS + Cross-Encoder) ve kesin SQL filtreleriyle ürün arar.
 
-    Kullanıcı ürün aradığında, tavsiye veya hediye önerisi istediğinde çağır.
     Args:
-        query: Kullanıcının aradığı ürün, cinsiyet, beden, fiyat veya kullanım amacını içeren net Türkçe arama metni
-               (örn. "erkek siyah kışlık bot", "kadın günlük elbise 1500 TL altı").
-        colors: Renk filtresi isteniyorsa, yalnızca `[Katalogdaki Mevcut Renkler]` listesinden öncelik sırasıyla
-                seçilen tam renk ve en yakın 1–2 ton adı (ilk renk öncelikli varyant olur). Renk belirtilmemişse None bırak.
+        query: Ürün türü, stil, kesim veya kullanım amacını içeren temiz Türkçe arama metni
+               (örn. "kışlık şişme mont", "günlük keten gömlek").
+        colors: Renk isteniyorsa yalnızca `[Katalogdaki Mevcut Renkler]` listesinden öncelik sırasıyla
+                tam renk ve en yakın 1–2 ton. Renk belirtilmemişse None bırak.
+        gender: Kesin cinsiyet belirtildiyse "Kadın" veya "Erkek"; unisex veya belirsizse None bırak.
+        size: Beden veya numara belirtildiyse (örn. "S", "M", "XL", "XXL", "38", "Tek Beden"). Belirtilmemişse None.
+        min_price: Minimum bütçe (TL). Belirtilmemişse None.
+        max_price: Maksimum bütçe (TL). Belirtilmemişse None.
     """
     clean_colors = [c.strip() for c in (colors or []) if c and c.strip()]
+    clean_gender = normalize_gender(gender)
+    clean_size = normalize_size(size)
+    clean_min_price, clean_max_price = normalize_price_range(min_price, max_price)
 
     base_payload: dict = {
         "query": query,
         "limit": settings.search_limit,
         "rerankTopN": settings.search_rerank_top_n,
     }
+    if clean_gender:
+        base_payload["gender"] = clean_gender
+    if clean_size:
+        base_payload["size"] = clean_size
+    if clean_min_price is not None:
+        base_payload["minPrice"] = clean_min_price
+    if clean_max_price is not None:
+        base_payload["maxPrice"] = clean_max_price
 
     try:
         if clean_colors:
@@ -50,13 +77,19 @@ async def search_products(query: str, colors: list[str] | None = None) -> dict:
                 products = [compact_product(p) for p in raw_products]
                 return {"count": len(products), "products": products}
 
-            # Auto-relax color filter once when strict SQL color matching returns 0 items
+            # Relax ONLY colors while keeping strict gender/size/price constraints intact
             raw_products = await _post_search(base_payload)
             products = [compact_product(p) for p in raw_products]
             return {
                 "count": len(products),
                 "products": products,
                 "color_filter_relaxed": True,
+                "requested_colors": clean_colors,
+                "note": (
+                    f"İstenen renklerde ({', '.join(clean_colors)}) ürün bulunamadığı için "
+                    "renk filtresi otomatik kaldırılıp diğer kriterlere uyan en yakın alternatifler getirildi. "
+                    "Tekrar arama yapma; bunu kullanıcıya dürüstçe bildir."
+                ),
             }
 
         raw_products = await _post_search(base_payload)
