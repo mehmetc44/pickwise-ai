@@ -8,7 +8,7 @@ from app.tools.search_tools import search_products
 def create_outfit_agent():
     """Build the standalone outfit styling ReAct agent powered by the reasoning model."""
     return create_react_agent(
-        model=get_llm(model="reasoning"),
+        model=get_llm(model="fast"),
         tools=[search_products],
         prompt=OUTFIT_SYSTEM_PROMPT,
     )

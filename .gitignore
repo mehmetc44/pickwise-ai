@@ -15,6 +15,7 @@ models/*
 !models/README.md
 .langgraph_api/
 archive/
+catalog-ingestor/data/
 
 # .NET & Angular
 bin/

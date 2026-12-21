@@ -13,7 +13,7 @@ class SupervisorAgent:
     """Pure routing agent using tool-calling (bind_tools) decoupled from LangGraph state."""
 
     def __init__(self) -> None:
-        base_llm = get_llm(model="reasoning")
+        base_llm = get_llm(model="fast")
         # Expose delegate_to_vision ONLY when an unanalyzed image is present
         self._llm_with_vision = base_llm.bind_tools(
             [delegate_to_vision, delegate_to_search, delegate_to_outfit]
