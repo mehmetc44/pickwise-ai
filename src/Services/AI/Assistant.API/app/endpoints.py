@@ -48,11 +48,20 @@ async def chat(request: ChatRequest) -> ChatResponse:
         )
         final_message = result["messages"][-1]
         clean_reply, product_ids = extract_product_ids(str(final_message.content))
+        handled_by = final_message.name or "assistant"
+
+        logger.info(
+            "POST /chat done | thread_id=%s | handled_by=%s | product_ids_count=%d | product_ids=%s",
+            thread_id,
+            handled_by,
+            len(product_ids),
+            product_ids,
+        )
 
         return ChatResponse(
             thread_id=thread_id,
             reply=clean_reply,
-            handled_by=final_message.name or "assistant",
+            handled_by=handled_by,
             product_ids=product_ids,
         )
     except Exception as exc:

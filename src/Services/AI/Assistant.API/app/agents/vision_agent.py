@@ -1,8 +1,11 @@
+import logging
 from langchain_core.messages import HumanMessage, SystemMessage
 
 from app.agents.llm import get_llm
 from app.helpers.image_loader import to_image_data_url
 from app.prompts.vision_prompt import VISION_SYSTEM_PROMPT
+
+logger = logging.getLogger("uvicorn.error")
 
 
 class VisionAgent:
@@ -38,11 +41,21 @@ class VisionAgent:
         )
 
         # Fallback for reasoning VLMs that return text inside reasoning_content
+        model_name = (getattr(response, "response_metadata", None) or {}).get("model_name")
+        used_reasoning = False
         if not content.strip():
             reasoning = response.additional_kwargs.get(
                 "reasoning_content"
             ) or response.additional_kwargs.get("reasoning")
             if reasoning:
-                return str(reasoning).strip()
+                used_reasoning = True
+                content = str(reasoning)
 
-        return content.strip()
+        final_content = content.strip()
+        logger.info(
+            "VisionAgent LLM | model=%s | content_len=%d | used_reasoning=%s",
+            model_name,
+            len(final_content),
+            used_reasoning,
+        )
+        return final_content

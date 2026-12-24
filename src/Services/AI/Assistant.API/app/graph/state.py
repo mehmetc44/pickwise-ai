@@ -12,11 +12,5 @@ class State(TypedDict):
     # Optional image input (HTTP URL, local path, or base64 / data URL) kept out of text-only LLM history
     image: NotRequired[str | None]
 
-    # Text summary produced by VisionAgent so downstream agents understand the uploaded image
+    # Text summary produced by VisionAgent for the current turn, cleared after ShoppingAgent consumes it
     vision_analysis: NotRequired[str | None]
-
-    # Enriched task instruction passed from Supervisor to the selected worker node
-    task_instruction: NotRequired[str | None]
-
-    # Routing target selected by the supervisor for the next graph step
-    next_agent: NotRequired[str]
