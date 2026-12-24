@@ -1,4 +1,4 @@
-"""Vision-Language (VLM) Lab — Görsel Analiz Arayüzü (Streamlit + NVIDIA NIM)."""
+"""Vision-Language (VLM) Lab — Görsel Analiz Arayüzü (Streamlit + OpenRouter / NVIDIA NIM)."""
 
 from __future__ import annotations
 
@@ -17,17 +17,20 @@ from PIL import Image, ImageOps
 _VISION_DIR = Path(__file__).resolve().parent
 load_dotenv(_VISION_DIR / ".env", override=True)
 
+OPENROUTER_BASE_URL = "https://openrouter.ai/api/v1"
 NVIDIA_BASE_URL = "https://integrate.api.nvidia.com/v1"
-NVIDIA_MODEL_LABELS = {
-    "nvidia/nemotron-3.5-super-vl-120b-a12b": "nvidia/nemotron-3.5-super-vl-120b-a12b (120B / 12B aktif MoE)",
-    "z-ai/glm-5-3-flash": "z-ai/glm-5-3-flash (320B / 18B aktif MoE)",
-    "stepfun-ai/step-5-preview": "stepfun-ai/step-5-preview (~600B / 27B aktif MoE)",
-    "thinkingmachines/inkling-2-small": "thinkingmachines/inkling-2-small (MoE)",
-    "nvidia/nemotron-3-nano-omni-30b-a3b-reasoning": "nvidia/nemotron-3-nano-omni-30b-a3b-reasoning (30B / 3B aktif MoE)",
+
+VLM_MODEL_LABELS = {
+    "openrouter::google/gemma-4-26b-a4b-it": "OpenRouter · google/gemma-4-26b-a4b-it (26B / 3.8B aktif MoE)",
+    "nvidia::nvidia/nemotron-3.5-super-vl-120b-a12b": "NVIDIA · nvidia/nemotron-3.5-super-vl-120b-a12b (120B / 12B aktif MoE)",
+    "nvidia::z-ai/glm-5.3-flash": "NVIDIA · z-ai/glm-5.3-flash (320B / 18B aktif MoE)",
+    "nvidia::stepfun-ai/step-5-preview": "NVIDIA · stepfun-ai/step-5-preview (~600B / 27B aktif MoE)",
+    "nvidia::thinkingmachines/inkling-2-small": "NVIDIA · thinkingmachines/inkling-2-small (MoE)",
+    "nvidia::nvidia/nemotron-3-nano-omni-30b-a3b-reasoning": "NVIDIA · nvidia/nemotron-3-nano-omni-30b-a3b-reasoning (30B / 3B aktif MoE)",
 }
-NVIDIA_MODELS = list(NVIDIA_MODEL_LABELS.keys())
-NVIDIA_DEFAULT_MODEL = NVIDIA_MODELS[0]
-NVIDIA_FALLBACK_MODEL = "z-ai/glm-5-3-flash"
+VLM_MODELS = list(VLM_MODEL_LABELS.keys())
+DEFAULT_MODEL_KEY = VLM_MODELS[0]
+FALLBACK_MODEL_KEY = "openrouter::google/gemma-4-26b-a4b-it"
 
 DEFAULT_PROMPT = """Bu görseldeki kıyafeti e-ticaret asistanı gözüyle analiz et.
 Aşağıdaki başlıklar altında Türkçe ve kısa cevap ver:
@@ -62,13 +65,33 @@ def resize_to_jpeg_data_url(
         return f"data:image/jpeg;base64,{encoded}", img.size, len(jpeg_bytes) / 1024.0
 
 
-def build_nvidia_vlm(model: str, max_tokens: int, temperature: float) -> ChatOpenAI:
-    """research/vision/.env içindeki NVIDIA_API_KEY ile NVIDIA NIM istemcisi oluşturur."""
+def _split_model_key(model_key: str) -> tuple[str, str]:
+    if "::" in model_key:
+        provider, model_id = model_key.split("::", 1)
+        return provider.strip().lower(), model_id.strip()
+    return "nvidia", model_key.strip()
+
+
+def build_vlm(model_key: str, max_tokens: int, temperature: float) -> ChatOpenAI:
+    """research/vision/.env anahtarlarıyla OpenRouter veya NVIDIA NIM istemcisi oluşturur."""
+    provider, model_id = _split_model_key(model_key)
+    if provider == "openrouter":
+        api_key = os.getenv("OPENROUTER_API_KEY", "").strip()
+        if not api_key:
+            raise ValueError("OPENROUTER_API_KEY bulunamadı! research/vision/.env dosyasına ekleyin.")
+        return ChatOpenAI(
+            model=model_id,
+            base_url=OPENROUTER_BASE_URL,
+            api_key=api_key,
+            temperature=temperature,
+            max_tokens=max_tokens,
+        )
+
     api_key = os.getenv("NVIDIA_API_KEY", "").strip()
     if not api_key:
         raise ValueError("NVIDIA_API_KEY bulunamadı! research/vision/.env dosyasına ekleyin.")
     return ChatOpenAI(
-        model=model,
+        model=model_id,
         base_url=NVIDIA_BASE_URL,
         api_key=api_key,
         temperature=temperature,
@@ -78,19 +101,17 @@ def build_nvidia_vlm(model: str, max_tokens: int, temperature: float) -> ChatOpe
 
 st.set_page_config(page_title="PickWise Vision Lab", page_icon="👁️", layout="wide")
 st.title("👁️ PickWise Vision Lab")
-st.caption("`research/vision/.env` içindeki `NVIDIA_API_KEY` ile anlık görsel analizi.")
+st.caption("`research/vision/.env` içindeki `OPENROUTER_API_KEY` ve `NVIDIA_API_KEY` ile anlık görsel analizi.")
 
 with st.sidebar:
     st.header("Model Ayarları")
-    env_model = os.getenv("NVIDIA_VL_MODEL", NVIDIA_DEFAULT_MODEL)
-    model_options = NVIDIA_MODELS if env_model in NVIDIA_MODELS else [env_model, *NVIDIA_MODELS]
-    model_name = st.selectbox(
-        "NVIDIA Model",
-        model_options,
+    model_key = st.selectbox(
+        "Vision Model",
+        VLM_MODELS,
         index=0,
-        format_func=lambda m: NVIDIA_MODEL_LABELS.get(m, m),
+        format_func=lambda m: VLM_MODEL_LABELS.get(m, m),
     )
-    auto_fallback = st.checkbox("5xx hatasında GLM-5-3-Flash fallback", value=True)
+    auto_fallback = st.checkbox("5xx hatasında Gemma 4 26B (OpenRouter) fallback", value=True)
     max_edge = st.slider("Maks. Görsel Boyutu (px)", 384, 1280, 768, step=128)
     max_tokens = st.slider("Max Tokens", 200, 1500, 700, step=100)
     temperature = st.slider("Temperature", 0.0, 0.7, 0.1, step=0.05)
@@ -103,12 +124,12 @@ with col_left:
     run_btn = st.button(
         "Görseli Analiz Et",
         type="primary",
-        use_container_width=True,
+        width="stretch",
         disabled=uploaded is None,
     )
 
     if uploaded is not None:
-        st.image(uploaded, caption=f"Seçilen görsel: {uploaded.name}", use_container_width=True)
+        st.image(uploaded, caption=f"Seçilen görsel: {uploaded.name}", width="stretch")
 
 with col_right:
     st.subheader("Model Çıktısı")
@@ -121,8 +142,9 @@ with col_right:
             )
             prep_time = time.perf_counter() - t0
 
-            llm = build_nvidia_vlm(
-                model=model_name.strip() or NVIDIA_DEFAULT_MODEL,
+            active_key = model_key or DEFAULT_MODEL_KEY
+            llm = build_vlm(
+                model_key=active_key,
                 max_tokens=max_tokens,
                 temperature=temperature,
             )
@@ -133,17 +155,20 @@ with col_right:
                 ]
             )
 
-            active_model = model_name
-            with st.spinner(f"{active_model} analiz ediyor..."):
+            with st.spinner(f"{VLM_MODEL_LABELS.get(active_key, active_key)} analiz ediyor..."):
                 t1 = time.perf_counter()
                 try:
                     response = llm.invoke([msg])
                 except Exception as first_exc:
-                    if auto_fallback and active_model != NVIDIA_FALLBACK_MODEL and "503" in str(first_exc):
-                        st.warning(f"`{active_model}` 503 döndü; `{NVIDIA_FALLBACK_MODEL}` ile devam ediliyor...")
-                        active_model = NVIDIA_FALLBACK_MODEL
-                        fallback_llm = build_nvidia_vlm(
-                            model=active_model,
+                    err_str = str(first_exc)
+                    is_5xx = any(code in err_str for code in ("500", "502", "503", "504"))
+                    if auto_fallback and active_key != FALLBACK_MODEL_KEY and is_5xx:
+                        st.warning(
+                            f"`{active_key}` sunucu hatası döndü; `{FALLBACK_MODEL_KEY}` ile devam ediliyor..."
+                        )
+                        active_key = FALLBACK_MODEL_KEY
+                        fallback_llm = build_vlm(
+                            model_key=active_key,
                             max_tokens=max_tokens,
                             temperature=temperature,
                         )
@@ -176,4 +201,3 @@ with col_right:
             st.error(f"Hata: {exc}")
     else:
         st.info("Sol taraftan bir görsel seçip **Görseli Analiz Et** butonuna bas.")
-

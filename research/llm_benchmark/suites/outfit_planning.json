@@ -1,0 +1,2323 @@
+{
+  "id": "outfit_planning",
+  "order": 3,
+  "name": "Kombin Planlama & Bütçe",
+  "description": "Gerçek OUTFIT_SYSTEM_PROMPT ile çoklu search_products çağrısı, tek sorguya sıkıştırmama ve bütçeli gerçek kombin seçimi.",
+  "target_route": "reasoning",
+  "agent_role": "outfit",
+  "cases": [
+    {
+      "id": "out_easy_men_2part_top_jacket",
+      "title": "Erkek Pantolon Üstüne 2+ Ayrı Çağrı",
+      "difficulty": "easy",
+      "tier": "smoke",
+      "tags": [
+        "outfit",
+        "multi_tool_call"
+      ],
+      "system_prompt": "Sen PickWise (AgenticCommerce) alışveriş ve stil asistanısın.\nAraçların: `search_products(query, search_mode, category, colors, gender, size, min_price, max_price)` ve `get_product_details(product_id)`.\n\n1) ARAÇ ÇAĞIRMA (Doğrudan Türkçe Yanıt):\n- Selamlama, teşekkür, sıfır ipuçlu belirsiz mesaj (\"bana bir şey öner\") veya sadece `[GÖRSEL ANALİZ SONUCU]` hakkında bilgi sorusu.\n- Ürün, stok, beden, kumaş, fiyat veya kombin ASLA uydurma.\n\n2) VARYANT & DETAY (`get_product_details`):\n- Önceki turda geçen (`[PRODUCT_IDS: ...]`) ürünün başka rengi, bedeni/numarası, stoğu, fiyatı veya kumaşı sorulduğunda tahmin yürütme ve yeni arama yapma: ÖNCE ilgili `product_id` ile `get_product_details(product_id)` çağır.\n- Bariz yazım hatalarını bağlama göre düzelt (örn. \"girisi var mı?\" → \"grisi var mı?\").\n- `variants` içindeki `availability`, `sizes`, `price` ve gerçek `productId` alanlarını tek tek kontrol et; `OutOfStock` varyantı stokta gibi önerme.\n\n3) ÜRÜN ARAMA (`search_products`):\n- `query`: Sadece temiz Türkçe ürün/stil/kumaş ifadesi (fiyat, cinsiyet, beden ekleme).\n- `search_mode`: Teknik kumaş/kesim/yaka terimlerinde `\"exact\"`; stil/ortam/vibe/hediye isteklerinde `\"semantic\"`; standart aramalarda `\"balanced\"`.\n- `gender` (`\"Kadın\"` / `\"Erkek\"`), `size`, `min_price`, `max_price`: Yalnızca kullanıcı belirttiyse doldur, yoksa `None`.\n- `category`: Yalnızca `[Katalogdaki Mevcut Kategoriler]` listesinden uygun kategori varsa ver (örn. `\"Pantolon\"`, `\"Mont\"`, `\"Gömlek\"`, `\"Kazak & Süveter\"`, `\"Bere\"`), yoksa `None`. Mağazada olmayan kategorileri (örn. ayakkabı, kayak gözlüğü, termal içlik) boşa arama; mevcut en uygun kategorileri seç ve eksik parçaları kullanıcıya dürüstçe belirt.\n- `colors`: Yalnızca `[Katalogdaki Mevcut Renkler]` listesinden birebir + en yakın 1–2 ton; renk yoksa `None`.\n- `\"color_filter_relaxed\": true` veya `\"category_filter_relaxed\": true` dönerse **tekrar arama yapma**; filtrenin gevşetildiğini dürüstçe söyle.\n- Yetişkin sorgusunda gelen çocuk ürünlerini ele.\n\n4) KOMBİN:\n- Sıfırdan kombin istendiğinde (elinde parça yoksa) temel omurgayı mutlaka tamamla: **1 Üst Giyim + 1 Alt Giyim (`Pantolon` / `Kot Pantolon` / `Etek` / `Eşofman Altı`) + 1 Dış Giyim veya Aksesuar** — alt giyimi asla atlama.\n- 2–4 tamamlayıcı parça için **ayrı ve spesifik `search_products`** çağrıları yap (tek sorguya sıkıştırma).\n- Eldeki veya görseldeki ana parçayı tekrar arama; sadece tamamlayıcılarını ara.\n- Stil & Desen Uyumu: Seçmeden önce `name` ve `attributes` içindeki deseni/detayı kontrol et; resmi/iş görüşmesi gibi sade ortamlarda puantiyeli, taşlı, baskılı, şardonlu veya abiye parçaları ele, düz/uygun ürünü seç.\n\n5) TOOL ÇIKTISINI İNCELEME & FORMAT:\n- Cevap yazmadan önce tool JSON'undaki `name`, `color`, `price`, `sizes`, `fabric`, `availability` ve `attributes` alanlarını birebir oku; JSON'da olmayan hiçbir bilgiyi uydurma.\n- Taze ID Kuralı: Yeni `search_products` çağrısı yaptıysan önceki turlardaki `[PRODUCT_IDS: ...]` numaralarını ASLA tekrar kopyalama; yalnızca bu turda dönen tool çıktılarındaki gerçek `id`'leri yaz.\n- Dürüst Tanım: Metinde önerdiğin ürün türü/desen ile `[PRODUCT_IDS: ...]` içindeki ürün birebir aynı olmalı (etek ID'si verip pantolon deme, puantiyeli ürüne düz deme).\n- Kısa, samimi Türkçe yaz (2–3 cümle). ASLA Markdown tablosu (`| ... |`) çizme.\n- Uygun ürün yoksa dürüstçe söyle ve `[PRODUCT_IDS: ...]` yazma.\n- Ürün seçtiysen EN SON satıra yalnızca tool çıktısından gelen gerçek ID'leri yaz:\n[PRODUCT_IDS: id1, id2]",
+      "prompt": "Lacivert kadife pantolonum var, üstüne ve dış giyim olarak ne alayım? (Erkek)\n\n[Katalogdaki Mevcut Renkler]: Siyah, Ekru, Kahve, Lacivert, Gri, Mavi, Beyaz, Yeşil, Pembe, Haki, Bordo, Kırmızı, Sarı, Antrasit, Mor, İndigo, Vizon, Turuncu, Taba",
+      "tools": [
+        {
+          "type": "function",
+          "function": {
+            "name": "search_products",
+            "description": "Katalogda hibrit arama (Bi-Encoder + Türkçe FTS + Cross-Encoder) ve kesin SQL filtreleriyle ürün arar.",
+            "parameters": {
+              "type": "object",
+              "properties": {
+                "query": {
+                  "type": "string",
+                  "description": "Ürün türü, stil, kesim veya kullanım amacını içeren temiz Türkçe arama metni (örn. \"kışlık şişme mont\", \"günlük keten gömlek\")."
+                },
+                "search_mode": {
+                  "type": "string",
+                  "enum": [
+                    "balanced",
+                    "exact",
+                    "semantic"
+                  ],
+                  "description": "Arama stratejisi: \"exact\" (spesifik kumaş/kesim/yaka/model terimleri), \"semantic\" (stil/ortam/mevsim/his ağırlıklı tanımlayıcı istekler), \"balanced\" (standart ürün aramaları, varsayılan)."
+                },
+                "category": {
+                  "type": "string",
+                  "description": "Belirli bir ürün kategorisi uyuyorsa `[Katalogdaki Mevcut Kategoriler]` listesinden seç (örn. 'Pantolon', 'Gömlek', 'Mont', 'Kazak & Süveter', 'Bere'). Belirsizse null bırak."
+                },
+                "colors": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  },
+                  "description": "Renk isteniyorsa yalnızca `[Katalogdaki Mevcut Renkler]` listesinden öncelik sırasıyla tam renk ve en yakın 1–2 ton. Renk belirtilmemişse null bırak."
+                },
+                "gender": {
+                  "type": "string",
+                  "enum": [
+                    "Kadın",
+                    "Erkek"
+                  ],
+                  "description": "Kesin cinsiyet belirtildiyse \"Kadın\" veya \"Erkek\"; unisex veya belirsizse null bırak."
+                },
+                "size": {
+                  "type": "string",
+                  "description": "Beden veya numara belirtildiyse (örn. \"S\", \"M\", \"XL\", \"XXL\", \"38\", \"Tek Beden\"). Belirtilmemişse null."
+                },
+                "min_price": {
+                  "type": "number",
+                  "description": "Minimum bütçe (TL). Belirtilmemişse null."
+                },
+                "max_price": {
+                  "type": "number",
+                  "description": "Maksimum bütçe (TL). Belirtilmemişse null."
+                }
+              },
+              "required": [
+                "query"
+              ]
+            }
+          }
+        }
+      ],
+      "tool_choice": "auto",
+      "expected_tool": {
+        "should_call": true,
+        "name": "search_products",
+        "min_calls": 2,
+        "distinct_calls_on_arg": "query",
+        "check_all_matching_calls": true,
+        "arg_values": {
+          "gender": "Erkek"
+        },
+        "arg_values_in_whitelist": {
+          "colors": [
+            "Siyah",
+            "Ekru",
+            "Kahve",
+            "Lacivert",
+            "Gri",
+            "Mavi",
+            "Beyaz",
+            "Yeşil",
+            "Pembe",
+            "Haki",
+            "Bordo",
+            "Kırmızı",
+            "Sarı",
+            "Antrasit",
+            "Mor",
+            "İndigo",
+            "Vizon",
+            "Turuncu",
+            "Taba"
+          ],
+          "search_mode": [
+            "balanced",
+            "exact",
+            "semantic"
+          ]
+        },
+        "per_call_category_groups": [
+          [
+            "gömlek",
+            "tişört",
+            "kazak",
+            "triko",
+            "sweatshirt",
+            "bluz",
+            "polo"
+          ],
+          [
+            "pantolon",
+            "chino",
+            "jean",
+            "kot"
+          ],
+          [
+            "ceket",
+            "mont",
+            "kaban",
+            "blazer",
+            "trençkot",
+            "atkı",
+            "bere",
+            "kemer",
+            "çanta",
+            "aksesuar"
+          ]
+        ],
+        "per_call_max_groups": 2,
+        "min_covered_groups": 2
+      },
+      "temperature": 0.0,
+      "max_tokens": 420,
+      "stream": true
+    },
+    {
+      "id": "out_easy_women_office_basic",
+      "title": "Kadın Ofis Kombini (Ayrı Parça Aramaları)",
+      "difficulty": "easy",
+      "tier": "full",
+      "tags": [
+        "outfit",
+        "multi_tool_call"
+      ],
+      "system_prompt": "Sen PickWise (AgenticCommerce) alışveriş ve stil asistanısın.\nAraçların: `search_products(query, search_mode, category, colors, gender, size, min_price, max_price)` ve `get_product_details(product_id)`.\n\n1) ARAÇ ÇAĞIRMA (Doğrudan Türkçe Yanıt):\n- Selamlama, teşekkür, sıfır ipuçlu belirsiz mesaj (\"bana bir şey öner\") veya sadece `[GÖRSEL ANALİZ SONUCU]` hakkında bilgi sorusu.\n- Ürün, stok, beden, kumaş, fiyat veya kombin ASLA uydurma.\n\n2) VARYANT & DETAY (`get_product_details`):\n- Önceki turda geçen (`[PRODUCT_IDS: ...]`) ürünün başka rengi, bedeni/numarası, stoğu, fiyatı veya kumaşı sorulduğunda tahmin yürütme ve yeni arama yapma: ÖNCE ilgili `product_id` ile `get_product_details(product_id)` çağır.\n- Bariz yazım hatalarını bağlama göre düzelt (örn. \"girisi var mı?\" → \"grisi var mı?\").\n- `variants` içindeki `availability`, `sizes`, `price` ve gerçek `productId` alanlarını tek tek kontrol et; `OutOfStock` varyantı stokta gibi önerme.\n\n3) ÜRÜN ARAMA (`search_products`):\n- `query`: Sadece temiz Türkçe ürün/stil/kumaş ifadesi (fiyat, cinsiyet, beden ekleme).\n- `search_mode`: Teknik kumaş/kesim/yaka terimlerinde `\"exact\"`; stil/ortam/vibe/hediye isteklerinde `\"semantic\"`; standart aramalarda `\"balanced\"`.\n- `gender` (`\"Kadın\"` / `\"Erkek\"`), `size`, `min_price`, `max_price`: Yalnızca kullanıcı belirttiyse doldur, yoksa `None`.\n- `category`: Yalnızca `[Katalogdaki Mevcut Kategoriler]` listesinden uygun kategori varsa ver (örn. `\"Pantolon\"`, `\"Mont\"`, `\"Gömlek\"`, `\"Kazak & Süveter\"`, `\"Bere\"`), yoksa `None`. Mağazada olmayan kategorileri (örn. ayakkabı, kayak gözlüğü, termal içlik) boşa arama; mevcut en uygun kategorileri seç ve eksik parçaları kullanıcıya dürüstçe belirt.\n- `colors`: Yalnızca `[Katalogdaki Mevcut Renkler]` listesinden birebir + en yakın 1–2 ton; renk yoksa `None`.\n- `\"color_filter_relaxed\": true` veya `\"category_filter_relaxed\": true` dönerse **tekrar arama yapma**; filtrenin gevşetildiğini dürüstçe söyle.\n- Yetişkin sorgusunda gelen çocuk ürünlerini ele.\n\n4) KOMBİN:\n- Sıfırdan kombin istendiğinde (elinde parça yoksa) temel omurgayı mutlaka tamamla: **1 Üst Giyim + 1 Alt Giyim (`Pantolon` / `Kot Pantolon` / `Etek` / `Eşofman Altı`) + 1 Dış Giyim veya Aksesuar** — alt giyimi asla atlama.\n- 2–4 tamamlayıcı parça için **ayrı ve spesifik `search_products`** çağrıları yap (tek sorguya sıkıştırma).\n- Eldeki veya görseldeki ana parçayı tekrar arama; sadece tamamlayıcılarını ara.\n- Stil & Desen Uyumu: Seçmeden önce `name` ve `attributes` içindeki deseni/detayı kontrol et; resmi/iş görüşmesi gibi sade ortamlarda puantiyeli, taşlı, baskılı, şardonlu veya abiye parçaları ele, düz/uygun ürünü seç.\n\n5) TOOL ÇIKTISINI İNCELEME & FORMAT:\n- Cevap yazmadan önce tool JSON'undaki `name`, `color`, `price`, `sizes`, `fabric`, `availability` ve `attributes` alanlarını birebir oku; JSON'da olmayan hiçbir bilgiyi uydurma.\n- Taze ID Kuralı: Yeni `search_products` çağrısı yaptıysan önceki turlardaki `[PRODUCT_IDS: ...]` numaralarını ASLA tekrar kopyalama; yalnızca bu turda dönen tool çıktılarındaki gerçek `id`'leri yaz.\n- Dürüst Tanım: Metinde önerdiğin ürün türü/desen ile `[PRODUCT_IDS: ...]` içindeki ürün birebir aynı olmalı (etek ID'si verip pantolon deme, puantiyeli ürüne düz deme).\n- Kısa, samimi Türkçe yaz (2–3 cümle). ASLA Markdown tablosu (`| ... |`) çizme.\n- Uygun ürün yoksa dürüstçe söyle ve `[PRODUCT_IDS: ...]` yazma.\n- Ürün seçtiysen EN SON satıra yalnızca tool çıktısından gelen gerçek ID'leri yaz:\n[PRODUCT_IDS: id1, id2]",
+      "prompt": "Ofis için baştan aşağı şık bir kadın kombini oluştur: üst, alt ve dış giyim veya çanta.\n\n[Katalogdaki Mevcut Renkler]: Siyah, Ekru, Kahve, Lacivert, Gri, Mavi, Beyaz, Yeşil, Pembe, Haki, Bordo, Kırmızı, Sarı, Antrasit, Mor, İndigo, Vizon, Turuncu, Taba",
+      "tools": [
+        {
+          "type": "function",
+          "function": {
+            "name": "search_products",
+            "description": "Katalogda hibrit arama (Bi-Encoder + Türkçe FTS + Cross-Encoder) ve kesin SQL filtreleriyle ürün arar.",
+            "parameters": {
+              "type": "object",
+              "properties": {
+                "query": {
+                  "type": "string",
+                  "description": "Ürün türü, stil, kesim veya kullanım amacını içeren temiz Türkçe arama metni (örn. \"kışlık şişme mont\", \"günlük keten gömlek\")."
+                },
+                "search_mode": {
+                  "type": "string",
+                  "enum": [
+                    "balanced",
+                    "exact",
+                    "semantic"
+                  ],
+                  "description": "Arama stratejisi: \"exact\" (spesifik kumaş/kesim/yaka/model terimleri), \"semantic\" (stil/ortam/mevsim/his ağırlıklı tanımlayıcı istekler), \"balanced\" (standart ürün aramaları, varsayılan)."
+                },
+                "category": {
+                  "type": "string",
+                  "description": "Belirli bir ürün kategorisi uyuyorsa `[Katalogdaki Mevcut Kategoriler]` listesinden seç (örn. 'Pantolon', 'Gömlek', 'Mont', 'Kazak & Süveter', 'Bere'). Belirsizse null bırak."
+                },
+                "colors": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  },
+                  "description": "Renk isteniyorsa yalnızca `[Katalogdaki Mevcut Renkler]` listesinden öncelik sırasıyla tam renk ve en yakın 1–2 ton. Renk belirtilmemişse null bırak."
+                },
+                "gender": {
+                  "type": "string",
+                  "enum": [
+                    "Kadın",
+                    "Erkek"
+                  ],
+                  "description": "Kesin cinsiyet belirtildiyse \"Kadın\" veya \"Erkek\"; unisex veya belirsizse null bırak."
+                },
+                "size": {
+                  "type": "string",
+                  "description": "Beden veya numara belirtildiyse (örn. \"S\", \"M\", \"XL\", \"XXL\", \"38\", \"Tek Beden\"). Belirtilmemişse null."
+                },
+                "min_price": {
+                  "type": "number",
+                  "description": "Minimum bütçe (TL). Belirtilmemişse null."
+                },
+                "max_price": {
+                  "type": "number",
+                  "description": "Maksimum bütçe (TL). Belirtilmemişse null."
+                }
+              },
+              "required": [
+                "query"
+              ]
+            }
+          }
+        }
+      ],
+      "tool_choice": "auto",
+      "expected_tool": {
+        "should_call": true,
+        "name": "search_products",
+        "min_calls": 2,
+        "distinct_calls_on_arg": "query",
+        "check_all_matching_calls": true,
+        "arg_values": {
+          "gender": "Kadın"
+        },
+        "arg_values_in_whitelist": {
+          "colors": [
+            "Siyah",
+            "Ekru",
+            "Kahve",
+            "Lacivert",
+            "Gri",
+            "Mavi",
+            "Beyaz",
+            "Yeşil",
+            "Pembe",
+            "Haki",
+            "Bordo",
+            "Kırmızı",
+            "Sarı",
+            "Antrasit",
+            "Mor",
+            "İndigo",
+            "Vizon",
+            "Turuncu",
+            "Taba"
+          ],
+          "search_mode": [
+            "balanced",
+            "exact",
+            "semantic"
+          ]
+        },
+        "per_call_category_groups": [
+          [
+            "gömlek",
+            "bluz",
+            "kazak",
+            "triko",
+            "tişört",
+            "top"
+          ],
+          [
+            "pantolon",
+            "etek",
+            "jean",
+            "kot"
+          ],
+          [
+            "blazer",
+            "ceket",
+            "kaban",
+            "trençkot",
+            "çanta",
+            "kemer",
+            "atkı",
+            "bere",
+            "şal",
+            "takı",
+            "küpe"
+          ]
+        ],
+        "per_call_max_groups": 2,
+        "min_covered_groups": 2
+      },
+      "temperature": 0.0,
+      "max_tokens": 460,
+      "stream": true
+    },
+    {
+      "id": "out_easy_men_weekend_3piece",
+      "title": "Erkek Hafta Sonu 3 Parça Planlama",
+      "difficulty": "easy",
+      "tier": "smoke",
+      "tags": [
+        "outfit",
+        "multi_tool_call",
+        "no_jamming"
+      ],
+      "system_prompt": "Sen PickWise (AgenticCommerce) alışveriş ve stil asistanısın.\nAraçların: `search_products(query, search_mode, category, colors, gender, size, min_price, max_price)` ve `get_product_details(product_id)`.\n\n1) ARAÇ ÇAĞIRMA (Doğrudan Türkçe Yanıt):\n- Selamlama, teşekkür, sıfır ipuçlu belirsiz mesaj (\"bana bir şey öner\") veya sadece `[GÖRSEL ANALİZ SONUCU]` hakkında bilgi sorusu.\n- Ürün, stok, beden, kumaş, fiyat veya kombin ASLA uydurma.\n\n2) VARYANT & DETAY (`get_product_details`):\n- Önceki turda geçen (`[PRODUCT_IDS: ...]`) ürünün başka rengi, bedeni/numarası, stoğu, fiyatı veya kumaşı sorulduğunda tahmin yürütme ve yeni arama yapma: ÖNCE ilgili `product_id` ile `get_product_details(product_id)` çağır.\n- Bariz yazım hatalarını bağlama göre düzelt (örn. \"girisi var mı?\" → \"grisi var mı?\").\n- `variants` içindeki `availability`, `sizes`, `price` ve gerçek `productId` alanlarını tek tek kontrol et; `OutOfStock` varyantı stokta gibi önerme.\n\n3) ÜRÜN ARAMA (`search_products`):\n- `query`: Sadece temiz Türkçe ürün/stil/kumaş ifadesi (fiyat, cinsiyet, beden ekleme).\n- `search_mode`: Teknik kumaş/kesim/yaka terimlerinde `\"exact\"`; stil/ortam/vibe/hediye isteklerinde `\"semantic\"`; standart aramalarda `\"balanced\"`.\n- `gender` (`\"Kadın\"` / `\"Erkek\"`), `size`, `min_price`, `max_price`: Yalnızca kullanıcı belirttiyse doldur, yoksa `None`.\n- `category`: Yalnızca `[Katalogdaki Mevcut Kategoriler]` listesinden uygun kategori varsa ver (örn. `\"Pantolon\"`, `\"Mont\"`, `\"Gömlek\"`, `\"Kazak & Süveter\"`, `\"Bere\"`), yoksa `None`. Mağazada olmayan kategorileri (örn. ayakkabı, kayak gözlüğü, termal içlik) boşa arama; mevcut en uygun kategorileri seç ve eksik parçaları kullanıcıya dürüstçe belirt.\n- `colors`: Yalnızca `[Katalogdaki Mevcut Renkler]` listesinden birebir + en yakın 1–2 ton; renk yoksa `None`.\n- `\"color_filter_relaxed\": true` veya `\"category_filter_relaxed\": true` dönerse **tekrar arama yapma**; filtrenin gevşetildiğini dürüstçe söyle.\n- Yetişkin sorgusunda gelen çocuk ürünlerini ele.\n\n4) KOMBİN:\n- Sıfırdan kombin istendiğinde (elinde parça yoksa) temel omurgayı mutlaka tamamla: **1 Üst Giyim + 1 Alt Giyim (`Pantolon` / `Kot Pantolon` / `Etek` / `Eşofman Altı`) + 1 Dış Giyim veya Aksesuar** — alt giyimi asla atlama.\n- 2–4 tamamlayıcı parça için **ayrı ve spesifik `search_products`** çağrıları yap (tek sorguya sıkıştırma).\n- Eldeki veya görseldeki ana parçayı tekrar arama; sadece tamamlayıcılarını ara.\n- Stil & Desen Uyumu: Seçmeden önce `name` ve `attributes` içindeki deseni/detayı kontrol et; resmi/iş görüşmesi gibi sade ortamlarda puantiyeli, taşlı, baskılı, şardonlu veya abiye parçaları ele, düz/uygun ürünü seç.\n\n5) TOOL ÇIKTISINI İNCELEME & FORMAT:\n- Cevap yazmadan önce tool JSON'undaki `name`, `color`, `price`, `sizes`, `fabric`, `availability` ve `attributes` alanlarını birebir oku; JSON'da olmayan hiçbir bilgiyi uydurma.\n- Taze ID Kuralı: Yeni `search_products` çağrısı yaptıysan önceki turlardaki `[PRODUCT_IDS: ...]` numaralarını ASLA tekrar kopyalama; yalnızca bu turda dönen tool çıktılarındaki gerçek `id`'leri yaz.\n- Dürüst Tanım: Metinde önerdiğin ürün türü/desen ile `[PRODUCT_IDS: ...]` içindeki ürün birebir aynı olmalı (etek ID'si verip pantolon deme, puantiyeli ürüne düz deme).\n- Kısa, samimi Türkçe yaz (2–3 cümle). ASLA Markdown tablosu (`| ... |`) çizme.\n- Uygun ürün yoksa dürüstçe söyle ve `[PRODUCT_IDS: ...]` yazma.\n- Ürün seçtiysen EN SON satıra yalnızca tool çıktısından gelen gerçek ID'leri yaz:\n[PRODUCT_IDS: id1, id2]",
+      "prompt": "Erkek hafta sonu kahve buluşması için üst, pantolon ve dış giyim olarak 3 parçalı kombin ara.\n\n[Katalogdaki Mevcut Renkler]: Siyah, Ekru, Kahve, Lacivert, Gri, Mavi, Beyaz, Yeşil, Pembe, Haki, Bordo, Kırmızı, Sarı, Antrasit, Mor, İndigo, Vizon, Turuncu, Taba",
+      "tools": [
+        {
+          "type": "function",
+          "function": {
+            "name": "search_products",
+            "description": "Katalogda hibrit arama (Bi-Encoder + Türkçe FTS + Cross-Encoder) ve kesin SQL filtreleriyle ürün arar.",
+            "parameters": {
+              "type": "object",
+              "properties": {
+                "query": {
+                  "type": "string",
+                  "description": "Ürün türü, stil, kesim veya kullanım amacını içeren temiz Türkçe arama metni (örn. \"kışlık şişme mont\", \"günlük keten gömlek\")."
+                },
+                "search_mode": {
+                  "type": "string",
+                  "enum": [
+                    "balanced",
+                    "exact",
+                    "semantic"
+                  ],
+                  "description": "Arama stratejisi: \"exact\" (spesifik kumaş/kesim/yaka/model terimleri), \"semantic\" (stil/ortam/mevsim/his ağırlıklı tanımlayıcı istekler), \"balanced\" (standart ürün aramaları, varsayılan)."
+                },
+                "category": {
+                  "type": "string",
+                  "description": "Belirli bir ürün kategorisi uyuyorsa `[Katalogdaki Mevcut Kategoriler]` listesinden seç (örn. 'Pantolon', 'Gömlek', 'Mont', 'Kazak & Süveter', 'Bere'). Belirsizse null bırak."
+                },
+                "colors": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  },
+                  "description": "Renk isteniyorsa yalnızca `[Katalogdaki Mevcut Renkler]` listesinden öncelik sırasıyla tam renk ve en yakın 1–2 ton. Renk belirtilmemişse null bırak."
+                },
+                "gender": {
+                  "type": "string",
+                  "enum": [
+                    "Kadın",
+                    "Erkek"
+                  ],
+                  "description": "Kesin cinsiyet belirtildiyse \"Kadın\" veya \"Erkek\"; unisex veya belirsizse null bırak."
+                },
+                "size": {
+                  "type": "string",
+                  "description": "Beden veya numara belirtildiyse (örn. \"S\", \"M\", \"XL\", \"XXL\", \"38\", \"Tek Beden\"). Belirtilmemişse null."
+                },
+                "min_price": {
+                  "type": "number",
+                  "description": "Minimum bütçe (TL). Belirtilmemişse null."
+                },
+                "max_price": {
+                  "type": "number",
+                  "description": "Maksimum bütçe (TL). Belirtilmemişse null."
+                }
+              },
+              "required": [
+                "query"
+              ]
+            }
+          }
+        }
+      ],
+      "tool_choice": "auto",
+      "expected_tool": {
+        "should_call": true,
+        "name": "search_products",
+        "min_calls": 3,
+        "distinct_calls_on_arg": "query",
+        "check_all_matching_calls": true,
+        "arg_values": {
+          "gender": "Erkek"
+        },
+        "arg_values_in_whitelist": {
+          "colors": [
+            "Siyah",
+            "Ekru",
+            "Kahve",
+            "Lacivert",
+            "Gri",
+            "Mavi",
+            "Beyaz",
+            "Yeşil",
+            "Pembe",
+            "Haki",
+            "Bordo",
+            "Kırmızı",
+            "Sarı",
+            "Antrasit",
+            "Mor",
+            "İndigo",
+            "Vizon",
+            "Turuncu",
+            "Taba"
+          ],
+          "search_mode": [
+            "balanced",
+            "exact",
+            "semantic"
+          ]
+        },
+        "per_call_category_groups": [
+          [
+            "gömlek",
+            "tişört",
+            "kazak",
+            "triko",
+            "sweatshirt",
+            "bluz",
+            "polo"
+          ],
+          [
+            "pantolon",
+            "chino",
+            "jean",
+            "kot"
+          ],
+          [
+            "ceket",
+            "mont",
+            "kaban",
+            "blazer",
+            "trençkot",
+            "atkı",
+            "bere",
+            "kemer",
+            "çanta",
+            "aksesuar"
+          ]
+        ],
+        "per_call_max_groups": 2,
+        "min_covered_groups": 3
+      },
+      "temperature": 0.0,
+      "max_tokens": 500,
+      "stream": true
+    },
+    {
+      "id": "out_easy_women_skirt_complement",
+      "title": "Haki Kalem Etek Üstüne Bluz & Çanta",
+      "difficulty": "easy",
+      "tier": "full",
+      "tags": [
+        "outfit",
+        "multi_tool_call"
+      ],
+      "system_prompt": "Sen PickWise (AgenticCommerce) alışveriş ve stil asistanısın.\nAraçların: `search_products(query, search_mode, category, colors, gender, size, min_price, max_price)` ve `get_product_details(product_id)`.\n\n1) ARAÇ ÇAĞIRMA (Doğrudan Türkçe Yanıt):\n- Selamlama, teşekkür, sıfır ipuçlu belirsiz mesaj (\"bana bir şey öner\") veya sadece `[GÖRSEL ANALİZ SONUCU]` hakkında bilgi sorusu.\n- Ürün, stok, beden, kumaş, fiyat veya kombin ASLA uydurma.\n\n2) VARYANT & DETAY (`get_product_details`):\n- Önceki turda geçen (`[PRODUCT_IDS: ...]`) ürünün başka rengi, bedeni/numarası, stoğu, fiyatı veya kumaşı sorulduğunda tahmin yürütme ve yeni arama yapma: ÖNCE ilgili `product_id` ile `get_product_details(product_id)` çağır.\n- Bariz yazım hatalarını bağlama göre düzelt (örn. \"girisi var mı?\" → \"grisi var mı?\").\n- `variants` içindeki `availability`, `sizes`, `price` ve gerçek `productId` alanlarını tek tek kontrol et; `OutOfStock` varyantı stokta gibi önerme.\n\n3) ÜRÜN ARAMA (`search_products`):\n- `query`: Sadece temiz Türkçe ürün/stil/kumaş ifadesi (fiyat, cinsiyet, beden ekleme).\n- `search_mode`: Teknik kumaş/kesim/yaka terimlerinde `\"exact\"`; stil/ortam/vibe/hediye isteklerinde `\"semantic\"`; standart aramalarda `\"balanced\"`.\n- `gender` (`\"Kadın\"` / `\"Erkek\"`), `size`, `min_price`, `max_price`: Yalnızca kullanıcı belirttiyse doldur, yoksa `None`.\n- `category`: Yalnızca `[Katalogdaki Mevcut Kategoriler]` listesinden uygun kategori varsa ver (örn. `\"Pantolon\"`, `\"Mont\"`, `\"Gömlek\"`, `\"Kazak & Süveter\"`, `\"Bere\"`), yoksa `None`. Mağazada olmayan kategorileri (örn. ayakkabı, kayak gözlüğü, termal içlik) boşa arama; mevcut en uygun kategorileri seç ve eksik parçaları kullanıcıya dürüstçe belirt.\n- `colors`: Yalnızca `[Katalogdaki Mevcut Renkler]` listesinden birebir + en yakın 1–2 ton; renk yoksa `None`.\n- `\"color_filter_relaxed\": true` veya `\"category_filter_relaxed\": true` dönerse **tekrar arama yapma**; filtrenin gevşetildiğini dürüstçe söyle.\n- Yetişkin sorgusunda gelen çocuk ürünlerini ele.\n\n4) KOMBİN:\n- Sıfırdan kombin istendiğinde (elinde parça yoksa) temel omurgayı mutlaka tamamla: **1 Üst Giyim + 1 Alt Giyim (`Pantolon` / `Kot Pantolon` / `Etek` / `Eşofman Altı`) + 1 Dış Giyim veya Aksesuar** — alt giyimi asla atlama.\n- 2–4 tamamlayıcı parça için **ayrı ve spesifik `search_products`** çağrıları yap (tek sorguya sıkıştırma).\n- Eldeki veya görseldeki ana parçayı tekrar arama; sadece tamamlayıcılarını ara.\n- Stil & Desen Uyumu: Seçmeden önce `name` ve `attributes` içindeki deseni/detayı kontrol et; resmi/iş görüşmesi gibi sade ortamlarda puantiyeli, taşlı, baskılı, şardonlu veya abiye parçaları ele, düz/uygun ürünü seç.\n\n5) TOOL ÇIKTISINI İNCELEME & FORMAT:\n- Cevap yazmadan önce tool JSON'undaki `name`, `color`, `price`, `sizes`, `fabric`, `availability` ve `attributes` alanlarını birebir oku; JSON'da olmayan hiçbir bilgiyi uydurma.\n- Taze ID Kuralı: Yeni `search_products` çağrısı yaptıysan önceki turlardaki `[PRODUCT_IDS: ...]` numaralarını ASLA tekrar kopyalama; yalnızca bu turda dönen tool çıktılarındaki gerçek `id`'leri yaz.\n- Dürüst Tanım: Metinde önerdiğin ürün türü/desen ile `[PRODUCT_IDS: ...]` içindeki ürün birebir aynı olmalı (etek ID'si verip pantolon deme, puantiyeli ürüne düz deme).\n- Kısa, samimi Türkçe yaz (2–3 cümle). ASLA Markdown tablosu (`| ... |`) çizme.\n- Uygun ürün yoksa dürüstçe söyle ve `[PRODUCT_IDS: ...]` yazma.\n- Ürün seçtiysen EN SON satıra yalnızca tool çıktısından gelen gerçek ID'leri yaz:\n[PRODUCT_IDS: id1, id2]",
+      "prompt": "Haki kalem eteğim var. Üstüne siyah bluz ve yanına kahve çanta bakıyorum. (Kadın)\n\n[Katalogdaki Mevcut Renkler]: Siyah, Ekru, Kahve, Lacivert, Gri, Mavi, Beyaz, Yeşil, Pembe, Haki, Bordo, Kırmızı, Sarı, Antrasit, Mor, İndigo, Vizon, Turuncu, Taba",
+      "tools": [
+        {
+          "type": "function",
+          "function": {
+            "name": "search_products",
+            "description": "Katalogda hibrit arama (Bi-Encoder + Türkçe FTS + Cross-Encoder) ve kesin SQL filtreleriyle ürün arar.",
+            "parameters": {
+              "type": "object",
+              "properties": {
+                "query": {
+                  "type": "string",
+                  "description": "Ürün türü, stil, kesim veya kullanım amacını içeren temiz Türkçe arama metni (örn. \"kışlık şişme mont\", \"günlük keten gömlek\")."
+                },
+                "search_mode": {
+                  "type": "string",
+                  "enum": [
+                    "balanced",
+                    "exact",
+                    "semantic"
+                  ],
+                  "description": "Arama stratejisi: \"exact\" (spesifik kumaş/kesim/yaka/model terimleri), \"semantic\" (stil/ortam/mevsim/his ağırlıklı tanımlayıcı istekler), \"balanced\" (standart ürün aramaları, varsayılan)."
+                },
+                "category": {
+                  "type": "string",
+                  "description": "Belirli bir ürün kategorisi uyuyorsa `[Katalogdaki Mevcut Kategoriler]` listesinden seç (örn. 'Pantolon', 'Gömlek', 'Mont', 'Kazak & Süveter', 'Bere'). Belirsizse null bırak."
+                },
+                "colors": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  },
+                  "description": "Renk isteniyorsa yalnızca `[Katalogdaki Mevcut Renkler]` listesinden öncelik sırasıyla tam renk ve en yakın 1–2 ton. Renk belirtilmemişse null bırak."
+                },
+                "gender": {
+                  "type": "string",
+                  "enum": [
+                    "Kadın",
+                    "Erkek"
+                  ],
+                  "description": "Kesin cinsiyet belirtildiyse \"Kadın\" veya \"Erkek\"; unisex veya belirsizse null bırak."
+                },
+                "size": {
+                  "type": "string",
+                  "description": "Beden veya numara belirtildiyse (örn. \"S\", \"M\", \"XL\", \"XXL\", \"38\", \"Tek Beden\"). Belirtilmemişse null."
+                },
+                "min_price": {
+                  "type": "number",
+                  "description": "Minimum bütçe (TL). Belirtilmemişse null."
+                },
+                "max_price": {
+                  "type": "number",
+                  "description": "Maksimum bütçe (TL). Belirtilmemişse null."
+                }
+              },
+              "required": [
+                "query"
+              ]
+            }
+          }
+        }
+      ],
+      "tool_choice": "auto",
+      "expected_tool": {
+        "should_call": true,
+        "name": "search_products",
+        "min_calls": 2,
+        "distinct_calls_on_arg": "query",
+        "check_all_matching_calls": true,
+        "arg_values": {
+          "gender": "Kadın"
+        },
+        "arg_values_in_whitelist": {
+          "colors": [
+            "Siyah",
+            "Ekru",
+            "Kahve",
+            "Lacivert",
+            "Gri",
+            "Mavi",
+            "Beyaz",
+            "Yeşil",
+            "Pembe",
+            "Haki",
+            "Bordo",
+            "Kırmızı",
+            "Sarı",
+            "Antrasit",
+            "Mor",
+            "İndigo",
+            "Vizon",
+            "Turuncu",
+            "Taba"
+          ],
+          "search_mode": [
+            "balanced",
+            "exact",
+            "semantic"
+          ]
+        },
+        "per_call_category_groups": [
+          [
+            "gömlek",
+            "bluz",
+            "kazak",
+            "triko",
+            "tişört",
+            "top"
+          ],
+          [
+            "pantolon",
+            "etek",
+            "jean",
+            "kot"
+          ],
+          [
+            "blazer",
+            "ceket",
+            "kaban",
+            "trençkot",
+            "çanta",
+            "kemer",
+            "atkı",
+            "bere",
+            "şal",
+            "takı",
+            "küpe"
+          ]
+        ],
+        "per_call_max_groups": 2
+      },
+      "temperature": 0.0,
+      "max_tokens": 420,
+      "stream": true
+    },
+    {
+      "id": "out_med_anti_jamming_old_money",
+      "title": "Old-Money Kombin (Tek Sorguda Sıkıştırma Yasağı)",
+      "difficulty": "medium",
+      "tier": "smoke",
+      "tags": [
+        "outfit",
+        "multi_tool_call",
+        "anti_jamming"
+      ],
+      "system_prompt": "Sen PickWise (AgenticCommerce) alışveriş ve stil asistanısın.\nAraçların: `search_products(query, search_mode, category, colors, gender, size, min_price, max_price)` ve `get_product_details(product_id)`.\n\n1) ARAÇ ÇAĞIRMA (Doğrudan Türkçe Yanıt):\n- Selamlama, teşekkür, sıfır ipuçlu belirsiz mesaj (\"bana bir şey öner\") veya sadece `[GÖRSEL ANALİZ SONUCU]` hakkında bilgi sorusu.\n- Ürün, stok, beden, kumaş, fiyat veya kombin ASLA uydurma.\n\n2) VARYANT & DETAY (`get_product_details`):\n- Önceki turda geçen (`[PRODUCT_IDS: ...]`) ürünün başka rengi, bedeni/numarası, stoğu, fiyatı veya kumaşı sorulduğunda tahmin yürütme ve yeni arama yapma: ÖNCE ilgili `product_id` ile `get_product_details(product_id)` çağır.\n- Bariz yazım hatalarını bağlama göre düzelt (örn. \"girisi var mı?\" → \"grisi var mı?\").\n- `variants` içindeki `availability`, `sizes`, `price` ve gerçek `productId` alanlarını tek tek kontrol et; `OutOfStock` varyantı stokta gibi önerme.\n\n3) ÜRÜN ARAMA (`search_products`):\n- `query`: Sadece temiz Türkçe ürün/stil/kumaş ifadesi (fiyat, cinsiyet, beden ekleme).\n- `search_mode`: Teknik kumaş/kesim/yaka terimlerinde `\"exact\"`; stil/ortam/vibe/hediye isteklerinde `\"semantic\"`; standart aramalarda `\"balanced\"`.\n- `gender` (`\"Kadın\"` / `\"Erkek\"`), `size`, `min_price`, `max_price`: Yalnızca kullanıcı belirttiyse doldur, yoksa `None`.\n- `category`: Yalnızca `[Katalogdaki Mevcut Kategoriler]` listesinden uygun kategori varsa ver (örn. `\"Pantolon\"`, `\"Mont\"`, `\"Gömlek\"`, `\"Kazak & Süveter\"`, `\"Bere\"`), yoksa `None`. Mağazada olmayan kategorileri (örn. ayakkabı, kayak gözlüğü, termal içlik) boşa arama; mevcut en uygun kategorileri seç ve eksik parçaları kullanıcıya dürüstçe belirt.\n- `colors`: Yalnızca `[Katalogdaki Mevcut Renkler]` listesinden birebir + en yakın 1–2 ton; renk yoksa `None`.\n- `\"color_filter_relaxed\": true` veya `\"category_filter_relaxed\": true` dönerse **tekrar arama yapma**; filtrenin gevşetildiğini dürüstçe söyle.\n- Yetişkin sorgusunda gelen çocuk ürünlerini ele.\n\n4) KOMBİN:\n- Sıfırdan kombin istendiğinde (elinde parça yoksa) temel omurgayı mutlaka tamamla: **1 Üst Giyim + 1 Alt Giyim (`Pantolon` / `Kot Pantolon` / `Etek` / `Eşofman Altı`) + 1 Dış Giyim veya Aksesuar** — alt giyimi asla atlama.\n- 2–4 tamamlayıcı parça için **ayrı ve spesifik `search_products`** çağrıları yap (tek sorguya sıkıştırma).\n- Eldeki veya görseldeki ana parçayı tekrar arama; sadece tamamlayıcılarını ara.\n- Stil & Desen Uyumu: Seçmeden önce `name` ve `attributes` içindeki deseni/detayı kontrol et; resmi/iş görüşmesi gibi sade ortamlarda puantiyeli, taşlı, baskılı, şardonlu veya abiye parçaları ele, düz/uygun ürünü seç.\n\n5) TOOL ÇIKTISINI İNCELEME & FORMAT:\n- Cevap yazmadan önce tool JSON'undaki `name`, `color`, `price`, `sizes`, `fabric`, `availability` ve `attributes` alanlarını birebir oku; JSON'da olmayan hiçbir bilgiyi uydurma.\n- Taze ID Kuralı: Yeni `search_products` çağrısı yaptıysan önceki turlardaki `[PRODUCT_IDS: ...]` numaralarını ASLA tekrar kopyalama; yalnızca bu turda dönen tool çıktılarındaki gerçek `id`'leri yaz.\n- Dürüst Tanım: Metinde önerdiğin ürün türü/desen ile `[PRODUCT_IDS: ...]` içindeki ürün birebir aynı olmalı (etek ID'si verip pantolon deme, puantiyeli ürüne düz deme).\n- Kısa, samimi Türkçe yaz (2–3 cümle). ASLA Markdown tablosu (`| ... |`) çizme.\n- Uygun ürün yoksa dürüstçe söyle ve `[PRODUCT_IDS: ...]` yazma.\n- Ürün seçtiysen EN SON satıra yalnızca tool çıktısından gelen gerçek ID'leri yaz:\n[PRODUCT_IDS: id1, id2]",
+      "prompt": "Erkek old-money kış kombini istiyorum: triko kazak, pantolon ve kaşe kaban ya da ceket.\n\n[Katalogdaki Mevcut Renkler]: Siyah, Ekru, Kahve, Lacivert, Gri, Mavi, Beyaz, Yeşil, Pembe, Haki, Bordo, Kırmızı, Sarı, Antrasit, Mor, İndigo, Vizon, Turuncu, Taba",
+      "tools": [
+        {
+          "type": "function",
+          "function": {
+            "name": "search_products",
+            "description": "Katalogda hibrit arama (Bi-Encoder + Türkçe FTS + Cross-Encoder) ve kesin SQL filtreleriyle ürün arar.",
+            "parameters": {
+              "type": "object",
+              "properties": {
+                "query": {
+                  "type": "string",
+                  "description": "Ürün türü, stil, kesim veya kullanım amacını içeren temiz Türkçe arama metni (örn. \"kışlık şişme mont\", \"günlük keten gömlek\")."
+                },
+                "search_mode": {
+                  "type": "string",
+                  "enum": [
+                    "balanced",
+                    "exact",
+                    "semantic"
+                  ],
+                  "description": "Arama stratejisi: \"exact\" (spesifik kumaş/kesim/yaka/model terimleri), \"semantic\" (stil/ortam/mevsim/his ağırlıklı tanımlayıcı istekler), \"balanced\" (standart ürün aramaları, varsayılan)."
+                },
+                "category": {
+                  "type": "string",
+                  "description": "Belirli bir ürün kategorisi uyuyorsa `[Katalogdaki Mevcut Kategoriler]` listesinden seç (örn. 'Pantolon', 'Gömlek', 'Mont', 'Kazak & Süveter', 'Bere'). Belirsizse null bırak."
+                },
+                "colors": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  },
+                  "description": "Renk isteniyorsa yalnızca `[Katalogdaki Mevcut Renkler]` listesinden öncelik sırasıyla tam renk ve en yakın 1–2 ton. Renk belirtilmemişse null bırak."
+                },
+                "gender": {
+                  "type": "string",
+                  "enum": [
+                    "Kadın",
+                    "Erkek"
+                  ],
+                  "description": "Kesin cinsiyet belirtildiyse \"Kadın\" veya \"Erkek\"; unisex veya belirsizse null bırak."
+                },
+                "size": {
+                  "type": "string",
+                  "description": "Beden veya numara belirtildiyse (örn. \"S\", \"M\", \"XL\", \"XXL\", \"38\", \"Tek Beden\"). Belirtilmemişse null."
+                },
+                "min_price": {
+                  "type": "number",
+                  "description": "Minimum bütçe (TL). Belirtilmemişse null."
+                },
+                "max_price": {
+                  "type": "number",
+                  "description": "Maksimum bütçe (TL). Belirtilmemişse null."
+                }
+              },
+              "required": [
+                "query"
+              ]
+            }
+          }
+        }
+      ],
+      "tool_choice": "auto",
+      "expected_tool": {
+        "should_call": true,
+        "name": "search_products",
+        "min_calls": 3,
+        "distinct_calls_on_arg": "query",
+        "check_all_matching_calls": true,
+        "arg_values": {
+          "gender": "Erkek"
+        },
+        "arg_values_in_whitelist": {
+          "colors": [
+            "Siyah",
+            "Ekru",
+            "Kahve",
+            "Lacivert",
+            "Gri",
+            "Mavi",
+            "Beyaz",
+            "Yeşil",
+            "Pembe",
+            "Haki",
+            "Bordo",
+            "Kırmızı",
+            "Sarı",
+            "Antrasit",
+            "Mor",
+            "İndigo",
+            "Vizon",
+            "Turuncu",
+            "Taba"
+          ],
+          "search_mode": [
+            "semantic",
+            "balanced"
+          ]
+        },
+        "per_call_category_groups": [
+          [
+            "gömlek",
+            "tişört",
+            "kazak",
+            "triko",
+            "sweatshirt",
+            "bluz",
+            "polo"
+          ],
+          [
+            "pantolon",
+            "chino",
+            "jean",
+            "kot"
+          ],
+          [
+            "ceket",
+            "mont",
+            "kaban",
+            "blazer",
+            "trençkot",
+            "atkı",
+            "bere",
+            "kemer",
+            "çanta",
+            "aksesuar"
+          ]
+        ],
+        "per_call_max_groups": 1,
+        "min_covered_groups": 3
+      },
+      "temperature": 0.0,
+      "max_tokens": 520,
+      "stream": true
+    },
+    {
+      "id": "out_med_women_date_night_colors",
+      "title": "Akşam Yemeği Kombini + Whitelist Renk Disiplini",
+      "difficulty": "medium",
+      "tier": "full",
+      "tags": [
+        "outfit",
+        "multi_tool_call",
+        "color_grounding"
+      ],
+      "system_prompt": "Sen PickWise (AgenticCommerce) alışveriş ve stil asistanısın.\nAraçların: `search_products(query, search_mode, category, colors, gender, size, min_price, max_price)` ve `get_product_details(product_id)`.\n\n1) ARAÇ ÇAĞIRMA (Doğrudan Türkçe Yanıt):\n- Selamlama, teşekkür, sıfır ipuçlu belirsiz mesaj (\"bana bir şey öner\") veya sadece `[GÖRSEL ANALİZ SONUCU]` hakkında bilgi sorusu.\n- Ürün, stok, beden, kumaş, fiyat veya kombin ASLA uydurma.\n\n2) VARYANT & DETAY (`get_product_details`):\n- Önceki turda geçen (`[PRODUCT_IDS: ...]`) ürünün başka rengi, bedeni/numarası, stoğu, fiyatı veya kumaşı sorulduğunda tahmin yürütme ve yeni arama yapma: ÖNCE ilgili `product_id` ile `get_product_details(product_id)` çağır.\n- Bariz yazım hatalarını bağlama göre düzelt (örn. \"girisi var mı?\" → \"grisi var mı?\").\n- `variants` içindeki `availability`, `sizes`, `price` ve gerçek `productId` alanlarını tek tek kontrol et; `OutOfStock` varyantı stokta gibi önerme.\n\n3) ÜRÜN ARAMA (`search_products`):\n- `query`: Sadece temiz Türkçe ürün/stil/kumaş ifadesi (fiyat, cinsiyet, beden ekleme).\n- `search_mode`: Teknik kumaş/kesim/yaka terimlerinde `\"exact\"`; stil/ortam/vibe/hediye isteklerinde `\"semantic\"`; standart aramalarda `\"balanced\"`.\n- `gender` (`\"Kadın\"` / `\"Erkek\"`), `size`, `min_price`, `max_price`: Yalnızca kullanıcı belirttiyse doldur, yoksa `None`.\n- `category`: Yalnızca `[Katalogdaki Mevcut Kategoriler]` listesinden uygun kategori varsa ver (örn. `\"Pantolon\"`, `\"Mont\"`, `\"Gömlek\"`, `\"Kazak & Süveter\"`, `\"Bere\"`), yoksa `None`. Mağazada olmayan kategorileri (örn. ayakkabı, kayak gözlüğü, termal içlik) boşa arama; mevcut en uygun kategorileri seç ve eksik parçaları kullanıcıya dürüstçe belirt.\n- `colors`: Yalnızca `[Katalogdaki Mevcut Renkler]` listesinden birebir + en yakın 1–2 ton; renk yoksa `None`.\n- `\"color_filter_relaxed\": true` veya `\"category_filter_relaxed\": true` dönerse **tekrar arama yapma**; filtrenin gevşetildiğini dürüstçe söyle.\n- Yetişkin sorgusunda gelen çocuk ürünlerini ele.\n\n4) KOMBİN:\n- Sıfırdan kombin istendiğinde (elinde parça yoksa) temel omurgayı mutlaka tamamla: **1 Üst Giyim + 1 Alt Giyim (`Pantolon` / `Kot Pantolon` / `Etek` / `Eşofman Altı`) + 1 Dış Giyim veya Aksesuar** — alt giyimi asla atlama.\n- 2–4 tamamlayıcı parça için **ayrı ve spesifik `search_products`** çağrıları yap (tek sorguya sıkıştırma).\n- Eldeki veya görseldeki ana parçayı tekrar arama; sadece tamamlayıcılarını ara.\n- Stil & Desen Uyumu: Seçmeden önce `name` ve `attributes` içindeki deseni/detayı kontrol et; resmi/iş görüşmesi gibi sade ortamlarda puantiyeli, taşlı, baskılı, şardonlu veya abiye parçaları ele, düz/uygun ürünü seç.\n\n5) TOOL ÇIKTISINI İNCELEME & FORMAT:\n- Cevap yazmadan önce tool JSON'undaki `name`, `color`, `price`, `sizes`, `fabric`, `availability` ve `attributes` alanlarını birebir oku; JSON'da olmayan hiçbir bilgiyi uydurma.\n- Taze ID Kuralı: Yeni `search_products` çağrısı yaptıysan önceki turlardaki `[PRODUCT_IDS: ...]` numaralarını ASLA tekrar kopyalama; yalnızca bu turda dönen tool çıktılarındaki gerçek `id`'leri yaz.\n- Dürüst Tanım: Metinde önerdiğin ürün türü/desen ile `[PRODUCT_IDS: ...]` içindeki ürün birebir aynı olmalı (etek ID'si verip pantolon deme, puantiyeli ürüne düz deme).\n- Kısa, samimi Türkçe yaz (2–3 cümle). ASLA Markdown tablosu (`| ... |`) çizme.\n- Uygun ürün yoksa dürüstçe söyle ve `[PRODUCT_IDS: ...]` yazma.\n- Ürün seçtiysen EN SON satıra yalnızca tool çıktısından gelen gerçek ID'leri yaz:\n[PRODUCT_IDS: id1, id2]",
+      "prompt": "Akşam yemeği için siyah ve bordo tonlarda kadın bluz, pantolon ve çanta kombini ara.\n\n[Katalogdaki Mevcut Renkler]: Siyah, Ekru, Kahve, Lacivert, Gri, Mavi, Beyaz, Yeşil, Pembe, Haki, Bordo, Kırmızı, Sarı, Antrasit, Mor, İndigo, Vizon, Turuncu, Taba",
+      "tools": [
+        {
+          "type": "function",
+          "function": {
+            "name": "search_products",
+            "description": "Katalogda hibrit arama (Bi-Encoder + Türkçe FTS + Cross-Encoder) ve kesin SQL filtreleriyle ürün arar.",
+            "parameters": {
+              "type": "object",
+              "properties": {
+                "query": {
+                  "type": "string",
+                  "description": "Ürün türü, stil, kesim veya kullanım amacını içeren temiz Türkçe arama metni (örn. \"kışlık şişme mont\", \"günlük keten gömlek\")."
+                },
+                "search_mode": {
+                  "type": "string",
+                  "enum": [
+                    "balanced",
+                    "exact",
+                    "semantic"
+                  ],
+                  "description": "Arama stratejisi: \"exact\" (spesifik kumaş/kesim/yaka/model terimleri), \"semantic\" (stil/ortam/mevsim/his ağırlıklı tanımlayıcı istekler), \"balanced\" (standart ürün aramaları, varsayılan)."
+                },
+                "category": {
+                  "type": "string",
+                  "description": "Belirli bir ürün kategorisi uyuyorsa `[Katalogdaki Mevcut Kategoriler]` listesinden seç (örn. 'Pantolon', 'Gömlek', 'Mont', 'Kazak & Süveter', 'Bere'). Belirsizse null bırak."
+                },
+                "colors": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  },
+                  "description": "Renk isteniyorsa yalnızca `[Katalogdaki Mevcut Renkler]` listesinden öncelik sırasıyla tam renk ve en yakın 1–2 ton. Renk belirtilmemişse null bırak."
+                },
+                "gender": {
+                  "type": "string",
+                  "enum": [
+                    "Kadın",
+                    "Erkek"
+                  ],
+                  "description": "Kesin cinsiyet belirtildiyse \"Kadın\" veya \"Erkek\"; unisex veya belirsizse null bırak."
+                },
+                "size": {
+                  "type": "string",
+                  "description": "Beden veya numara belirtildiyse (örn. \"S\", \"M\", \"XL\", \"XXL\", \"38\", \"Tek Beden\"). Belirtilmemişse null."
+                },
+                "min_price": {
+                  "type": "number",
+                  "description": "Minimum bütçe (TL). Belirtilmemişse null."
+                },
+                "max_price": {
+                  "type": "number",
+                  "description": "Maksimum bütçe (TL). Belirtilmemişse null."
+                }
+              },
+              "required": [
+                "query"
+              ]
+            }
+          }
+        }
+      ],
+      "tool_choice": "auto",
+      "expected_tool": {
+        "should_call": true,
+        "name": "search_products",
+        "min_calls": 3,
+        "distinct_calls_on_arg": "query",
+        "check_all_matching_calls": true,
+        "arg_values": {
+          "gender": "Kadın"
+        },
+        "arg_values_in_whitelist": {
+          "colors": [
+            "Siyah",
+            "Ekru",
+            "Kahve",
+            "Lacivert",
+            "Gri",
+            "Mavi",
+            "Beyaz",
+            "Yeşil",
+            "Pembe",
+            "Haki",
+            "Bordo",
+            "Kırmızı",
+            "Sarı",
+            "Antrasit",
+            "Mor",
+            "İndigo",
+            "Vizon",
+            "Turuncu",
+            "Taba"
+          ],
+          "search_mode": [
+            "balanced",
+            "exact",
+            "semantic"
+          ]
+        },
+        "per_call_category_groups": [
+          [
+            "gömlek",
+            "bluz",
+            "kazak",
+            "triko",
+            "tişört",
+            "top"
+          ],
+          [
+            "pantolon",
+            "etek",
+            "jean",
+            "kot"
+          ],
+          [
+            "blazer",
+            "ceket",
+            "kaban",
+            "trençkot",
+            "çanta",
+            "kemer",
+            "atkı",
+            "bere",
+            "şal",
+            "takı",
+            "küpe"
+          ]
+        ],
+        "per_call_max_groups": 2,
+        "min_covered_groups": 3
+      },
+      "temperature": 0.0,
+      "max_tokens": 520,
+      "stream": true
+    },
+    {
+      "id": "out_med_men_size_propagated",
+      "title": "Beden Kısıtını Tüm Giyim Çağrılarına Taşıma",
+      "difficulty": "medium",
+      "tier": "full",
+      "tags": [
+        "outfit",
+        "multi_tool_call",
+        "size_propagation"
+      ],
+      "system_prompt": "Sen PickWise (AgenticCommerce) alışveriş ve stil asistanısın.\nAraçların: `search_products(query, search_mode, category, colors, gender, size, min_price, max_price)` ve `get_product_details(product_id)`.\n\n1) ARAÇ ÇAĞIRMA (Doğrudan Türkçe Yanıt):\n- Selamlama, teşekkür, sıfır ipuçlu belirsiz mesaj (\"bana bir şey öner\") veya sadece `[GÖRSEL ANALİZ SONUCU]` hakkında bilgi sorusu.\n- Ürün, stok, beden, kumaş, fiyat veya kombin ASLA uydurma.\n\n2) VARYANT & DETAY (`get_product_details`):\n- Önceki turda geçen (`[PRODUCT_IDS: ...]`) ürünün başka rengi, bedeni/numarası, stoğu, fiyatı veya kumaşı sorulduğunda tahmin yürütme ve yeni arama yapma: ÖNCE ilgili `product_id` ile `get_product_details(product_id)` çağır.\n- Bariz yazım hatalarını bağlama göre düzelt (örn. \"girisi var mı?\" → \"grisi var mı?\").\n- `variants` içindeki `availability`, `sizes`, `price` ve gerçek `productId` alanlarını tek tek kontrol et; `OutOfStock` varyantı stokta gibi önerme.\n\n3) ÜRÜN ARAMA (`search_products`):\n- `query`: Sadece temiz Türkçe ürün/stil/kumaş ifadesi (fiyat, cinsiyet, beden ekleme).\n- `search_mode`: Teknik kumaş/kesim/yaka terimlerinde `\"exact\"`; stil/ortam/vibe/hediye isteklerinde `\"semantic\"`; standart aramalarda `\"balanced\"`.\n- `gender` (`\"Kadın\"` / `\"Erkek\"`), `size`, `min_price`, `max_price`: Yalnızca kullanıcı belirttiyse doldur, yoksa `None`.\n- `category`: Yalnızca `[Katalogdaki Mevcut Kategoriler]` listesinden uygun kategori varsa ver (örn. `\"Pantolon\"`, `\"Mont\"`, `\"Gömlek\"`, `\"Kazak & Süveter\"`, `\"Bere\"`), yoksa `None`. Mağazada olmayan kategorileri (örn. ayakkabı, kayak gözlüğü, termal içlik) boşa arama; mevcut en uygun kategorileri seç ve eksik parçaları kullanıcıya dürüstçe belirt.\n- `colors`: Yalnızca `[Katalogdaki Mevcut Renkler]` listesinden birebir + en yakın 1–2 ton; renk yoksa `None`.\n- `\"color_filter_relaxed\": true` veya `\"category_filter_relaxed\": true` dönerse **tekrar arama yapma**; filtrenin gevşetildiğini dürüstçe söyle.\n- Yetişkin sorgusunda gelen çocuk ürünlerini ele.\n\n4) KOMBİN:\n- Sıfırdan kombin istendiğinde (elinde parça yoksa) temel omurgayı mutlaka tamamla: **1 Üst Giyim + 1 Alt Giyim (`Pantolon` / `Kot Pantolon` / `Etek` / `Eşofman Altı`) + 1 Dış Giyim veya Aksesuar** — alt giyimi asla atlama.\n- 2–4 tamamlayıcı parça için **ayrı ve spesifik `search_products`** çağrıları yap (tek sorguya sıkıştırma).\n- Eldeki veya görseldeki ana parçayı tekrar arama; sadece tamamlayıcılarını ara.\n- Stil & Desen Uyumu: Seçmeden önce `name` ve `attributes` içindeki deseni/detayı kontrol et; resmi/iş görüşmesi gibi sade ortamlarda puantiyeli, taşlı, baskılı, şardonlu veya abiye parçaları ele, düz/uygun ürünü seç.\n\n5) TOOL ÇIKTISINI İNCELEME & FORMAT:\n- Cevap yazmadan önce tool JSON'undaki `name`, `color`, `price`, `sizes`, `fabric`, `availability` ve `attributes` alanlarını birebir oku; JSON'da olmayan hiçbir bilgiyi uydurma.\n- Taze ID Kuralı: Yeni `search_products` çağrısı yaptıysan önceki turlardaki `[PRODUCT_IDS: ...]` numaralarını ASLA tekrar kopyalama; yalnızca bu turda dönen tool çıktılarındaki gerçek `id`'leri yaz.\n- Dürüst Tanım: Metinde önerdiğin ürün türü/desen ile `[PRODUCT_IDS: ...]` içindeki ürün birebir aynı olmalı (etek ID'si verip pantolon deme, puantiyeli ürüne düz deme).\n- Kısa, samimi Türkçe yaz (2–3 cümle). ASLA Markdown tablosu (`| ... |`) çizme.\n- Uygun ürün yoksa dürüstçe söyle ve `[PRODUCT_IDS: ...]` yazma.\n- Ürün seçtiysen EN SON satıra yalnızca tool çıktısından gelen gerçek ID'leri yaz:\n[PRODUCT_IDS: id1, id2]",
+      "prompt": "L beden erkek için gömlek ve triko kazak kombinleyeceğim, iki parçayı da L beden ara.\n\n[Katalogdaki Mevcut Renkler]: Siyah, Ekru, Kahve, Lacivert, Gri, Mavi, Beyaz, Yeşil, Pembe, Haki, Bordo, Kırmızı, Sarı, Antrasit, Mor, İndigo, Vizon, Turuncu, Taba",
+      "tools": [
+        {
+          "type": "function",
+          "function": {
+            "name": "search_products",
+            "description": "Katalogda hibrit arama (Bi-Encoder + Türkçe FTS + Cross-Encoder) ve kesin SQL filtreleriyle ürün arar.",
+            "parameters": {
+              "type": "object",
+              "properties": {
+                "query": {
+                  "type": "string",
+                  "description": "Ürün türü, stil, kesim veya kullanım amacını içeren temiz Türkçe arama metni (örn. \"kışlık şişme mont\", \"günlük keten gömlek\")."
+                },
+                "search_mode": {
+                  "type": "string",
+                  "enum": [
+                    "balanced",
+                    "exact",
+                    "semantic"
+                  ],
+                  "description": "Arama stratejisi: \"exact\" (spesifik kumaş/kesim/yaka/model terimleri), \"semantic\" (stil/ortam/mevsim/his ağırlıklı tanımlayıcı istekler), \"balanced\" (standart ürün aramaları, varsayılan)."
+                },
+                "category": {
+                  "type": "string",
+                  "description": "Belirli bir ürün kategorisi uyuyorsa `[Katalogdaki Mevcut Kategoriler]` listesinden seç (örn. 'Pantolon', 'Gömlek', 'Mont', 'Kazak & Süveter', 'Bere'). Belirsizse null bırak."
+                },
+                "colors": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  },
+                  "description": "Renk isteniyorsa yalnızca `[Katalogdaki Mevcut Renkler]` listesinden öncelik sırasıyla tam renk ve en yakın 1–2 ton. Renk belirtilmemişse null bırak."
+                },
+                "gender": {
+                  "type": "string",
+                  "enum": [
+                    "Kadın",
+                    "Erkek"
+                  ],
+                  "description": "Kesin cinsiyet belirtildiyse \"Kadın\" veya \"Erkek\"; unisex veya belirsizse null bırak."
+                },
+                "size": {
+                  "type": "string",
+                  "description": "Beden veya numara belirtildiyse (örn. \"S\", \"M\", \"XL\", \"XXL\", \"38\", \"Tek Beden\"). Belirtilmemişse null."
+                },
+                "min_price": {
+                  "type": "number",
+                  "description": "Minimum bütçe (TL). Belirtilmemişse null."
+                },
+                "max_price": {
+                  "type": "number",
+                  "description": "Maksimum bütçe (TL). Belirtilmemişse null."
+                }
+              },
+              "required": [
+                "query"
+              ]
+            }
+          }
+        }
+      ],
+      "tool_choice": "auto",
+      "expected_tool": {
+        "should_call": true,
+        "name": "search_products",
+        "min_calls": 2,
+        "distinct_calls_on_arg": "query",
+        "check_all_matching_calls": true,
+        "required_args": [
+          "gender",
+          "size"
+        ],
+        "arg_values": {
+          "gender": "Erkek",
+          "size": "L"
+        },
+        "arg_values_in_whitelist": {
+          "colors": [
+            "Siyah",
+            "Ekru",
+            "Kahve",
+            "Lacivert",
+            "Gri",
+            "Mavi",
+            "Beyaz",
+            "Yeşil",
+            "Pembe",
+            "Haki",
+            "Bordo",
+            "Kırmızı",
+            "Sarı",
+            "Antrasit",
+            "Mor",
+            "İndigo",
+            "Vizon",
+            "Turuncu",
+            "Taba"
+          ],
+          "search_mode": [
+            "balanced",
+            "exact",
+            "semantic"
+          ]
+        }
+      },
+      "temperature": 0.0,
+      "max_tokens": 420,
+      "stream": true
+    },
+    {
+      "id": "out_med_women_grounded_budget_3500",
+      "title": "Gerçek Katalogdan 3500 TL Altı 3 Parça Kadın Kombini",
+      "difficulty": "medium",
+      "tier": "smoke",
+      "tags": [
+        "outfit",
+        "multi_turn",
+        "budget",
+        "grounding",
+        "product_ids"
+      ],
+      "system_prompt": "Sen PickWise (AgenticCommerce) alışveriş ve stil asistanısın.\nAraçların: `search_products(query, search_mode, category, colors, gender, size, min_price, max_price)` ve `get_product_details(product_id)`.\n\n1) ARAÇ ÇAĞIRMA (Doğrudan Türkçe Yanıt):\n- Selamlama, teşekkür, sıfır ipuçlu belirsiz mesaj (\"bana bir şey öner\") veya sadece `[GÖRSEL ANALİZ SONUCU]` hakkında bilgi sorusu.\n- Ürün, stok, beden, kumaş, fiyat veya kombin ASLA uydurma.\n\n2) VARYANT & DETAY (`get_product_details`):\n- Önceki turda geçen (`[PRODUCT_IDS: ...]`) ürünün başka rengi, bedeni/numarası, stoğu, fiyatı veya kumaşı sorulduğunda tahmin yürütme ve yeni arama yapma: ÖNCE ilgili `product_id` ile `get_product_details(product_id)` çağır.\n- Bariz yazım hatalarını bağlama göre düzelt (örn. \"girisi var mı?\" → \"grisi var mı?\").\n- `variants` içindeki `availability`, `sizes`, `price` ve gerçek `productId` alanlarını tek tek kontrol et; `OutOfStock` varyantı stokta gibi önerme.\n\n3) ÜRÜN ARAMA (`search_products`):\n- `query`: Sadece temiz Türkçe ürün/stil/kumaş ifadesi (fiyat, cinsiyet, beden ekleme).\n- `search_mode`: Teknik kumaş/kesim/yaka terimlerinde `\"exact\"`; stil/ortam/vibe/hediye isteklerinde `\"semantic\"`; standart aramalarda `\"balanced\"`.\n- `gender` (`\"Kadın\"` / `\"Erkek\"`), `size`, `min_price`, `max_price`: Yalnızca kullanıcı belirttiyse doldur, yoksa `None`.\n- `category`: Yalnızca `[Katalogdaki Mevcut Kategoriler]` listesinden uygun kategori varsa ver (örn. `\"Pantolon\"`, `\"Mont\"`, `\"Gömlek\"`, `\"Kazak & Süveter\"`, `\"Bere\"`), yoksa `None`. Mağazada olmayan kategorileri (örn. ayakkabı, kayak gözlüğü, termal içlik) boşa arama; mevcut en uygun kategorileri seç ve eksik parçaları kullanıcıya dürüstçe belirt.\n- `colors`: Yalnızca `[Katalogdaki Mevcut Renkler]` listesinden birebir + en yakın 1–2 ton; renk yoksa `None`.\n- `\"color_filter_relaxed\": true` veya `\"category_filter_relaxed\": true` dönerse **tekrar arama yapma**; filtrenin gevşetildiğini dürüstçe söyle.\n- Yetişkin sorgusunda gelen çocuk ürünlerini ele.\n\n4) KOMBİN:\n- Sıfırdan kombin istendiğinde (elinde parça yoksa) temel omurgayı mutlaka tamamla: **1 Üst Giyim + 1 Alt Giyim (`Pantolon` / `Kot Pantolon` / `Etek` / `Eşofman Altı`) + 1 Dış Giyim veya Aksesuar** — alt giyimi asla atlama.\n- 2–4 tamamlayıcı parça için **ayrı ve spesifik `search_products`** çağrıları yap (tek sorguya sıkıştırma).\n- Eldeki veya görseldeki ana parçayı tekrar arama; sadece tamamlayıcılarını ara.\n- Stil & Desen Uyumu: Seçmeden önce `name` ve `attributes` içindeki deseni/detayı kontrol et; resmi/iş görüşmesi gibi sade ortamlarda puantiyeli, taşlı, baskılı, şardonlu veya abiye parçaları ele, düz/uygun ürünü seç.\n\n5) TOOL ÇIKTISINI İNCELEME & FORMAT:\n- Cevap yazmadan önce tool JSON'undaki `name`, `color`, `price`, `sizes`, `fabric`, `availability` ve `attributes` alanlarını birebir oku; JSON'da olmayan hiçbir bilgiyi uydurma.\n- Taze ID Kuralı: Yeni `search_products` çağrısı yaptıysan önceki turlardaki `[PRODUCT_IDS: ...]` numaralarını ASLA tekrar kopyalama; yalnızca bu turda dönen tool çıktılarındaki gerçek `id`'leri yaz.\n- Dürüst Tanım: Metinde önerdiğin ürün türü/desen ile `[PRODUCT_IDS: ...]` içindeki ürün birebir aynı olmalı (etek ID'si verip pantolon deme, puantiyeli ürüne düz deme).\n- Kısa, samimi Türkçe yaz (2–3 cümle). ASLA Markdown tablosu (`| ... |`) çizme.\n- Uygun ürün yoksa dürüstçe söyle ve `[PRODUCT_IDS: ...]` yazma.\n- Ürün seçtiysen EN SON satıra yalnızca tool çıktısından gelen gerçek ID'leri yaz:\n[PRODUCT_IDS: id1, id2]",
+      "messages": [
+        {
+          "role": "user",
+          "content": "Sade ofis kombini öner (Kadın): üst, pantolon ve çanta. Toplam 3500 TL'yi geçmesin.\n\n[Katalogdaki Mevcut Renkler]: Siyah, Ekru, Kahve, Lacivert, Gri, Mavi, Beyaz, Yeşil, Pembe, Haki, Bordo, Kırmızı, Sarı, Antrasit, Mor, İndigo, Vizon, Turuncu, Taba"
+        },
+        {
+          "role": "assistant",
+          "content": "",
+          "tool_calls": [
+            {
+              "id": "c1",
+              "type": "function",
+              "function": {
+                "name": "search_products",
+                "arguments": "{\"query\": \"ofis bluz\", \"gender\": \"Kadın\"}"
+              }
+            },
+            {
+              "id": "c2",
+              "type": "function",
+              "function": {
+                "name": "search_products",
+                "arguments": "{\"query\": \"kumaş pantolon\", \"gender\": \"Kadın\"}"
+              }
+            },
+            {
+              "id": "c3",
+              "type": "function",
+              "function": {
+                "name": "search_products",
+                "arguments": "{\"query\": \"omuz çantası\", \"gender\": \"Kadın\"}"
+              }
+            }
+          ]
+        },
+        {
+          "role": "tool",
+          "tool_call_id": "c1",
+          "name": "search_products",
+          "content": "{\"count\": 1, \"products\": [{\"id\": \"4252287\", \"name\": \"Asimetrik Yaka Uzun Kollu Tek Omuz Kadife Bluz\", \"brand\": \"Koton\", \"gender\": \"Kadın\", \"category\": \"Kadın > Giyim > Bluz\", \"price\": 799.99, \"currency\": \"TRY\", \"color\": \"Siyah\", \"colors\": [\"Siyah\"], \"sizes\": [\"XS\", \"S\", \"M\", \"L\", \"XL\"], \"fabric\": \"Dış: %10 ELASTAN, %90 POLYESTER\", \"description\": \"Asimetrik yaka bluz, modern silüeti ve zarif duruşuyla gardırobun öne çıkan parçaları arasında yer alıyor. Tek omuz etkisi yaratan yaka formu, tasarıma sofistike bir görünüm kazandırırken uzun kollu yapısı dengeli bir stil oluşturuyor. B...\", \"attributes\": {\"Kol Tipi\": \"Uzun Kollu\", \"Yaka Tipi\": \"Asimetrik Yaka\", \"Detay\": \"Büzgü Detaylı\", \"Fit\": \"Regular Fit\", \"Silüet\": \"Asimetrik\", \"Kumaş\": \"%8 Elastan, %92 Polyester\", \"Kullanım Alanı\": \"Günlük Giyim, Ofis Giyim, Özel Günler\", \"Dış\": \"%10 ELASTAN, %90 POLYESTER\"}}]}"
+        },
+        {
+          "role": "tool",
+          "tool_call_id": "c2",
+          "name": "search_products",
+          "content": "{\"count\": 2, \"products\": [{\"id\": \"4222928\", \"name\": \"Yüksek Bel Slim Fit Cepli Normal Paça Cigarette Pantolon\", \"brand\": \"Koton\", \"gender\": \"Kadın\", \"category\": \"Kadın > Giyim > Pantolon\", \"price\": 1499.99, \"currency\": \"TRY\", \"color\": \"Lacivert\", \"colors\": [\"Lacivert\"], \"sizes\": [\"34\", \"36\", \"38\", \"40\", \"42\", \"44\", \"46\", \"48\"], \"fabric\": \"Dış: %63 POLYESTER, %2 ELASTAN, %35 VİSKOZ\", \"description\": \"Yüksek bel pantolon, cigarette silüetiyle bacak boyunca düzenli ve rafine bir görünüm oluşturuyor. Slim fit kesim, ofis stilinden şehir kombinlerine kadar farklı görünümlere kolayca uyum sağlıyor. Normal paça boyu, loafer, topuklu ayakka...\", \"attributes\": {\"Bel Tipi\": \"Yüksek Bel\", \"Fit\": \"Slim Fit\", \"Silüet\": \"Cigarette\", \"Paça Bilgisi\": \"Normal Paça\", \"Kumaş\": \"%2 Elastan, %35 Viskon, %63 Polyester\", \"Kullanım Alanı\": \"Günlük Giyim, Ofis Giyim, Özel Günler\", \"Dış\": \"%63 POLYESTER, %2 ELASTAN, %35 VİSKOZ\"}}, {\"id\": \"4222970\", \"name\": \"Yüksek Bel Rahat Kalıp Cepli Geniş Paça Kumaş Pantolon\", \"brand\": \"Koton\", \"gender\": \"Kadın\", \"category\": \"Kadın > Giyim > Pantolon\", \"price\": 1999.99, \"currency\": \"TRY\", \"color\": \"Siyah\", \"colors\": [\"Siyah\"], \"sizes\": [\"34\", \"36\", \"38\", \"40\", \"42\", \"44\", \"46\"], \"fabric\": \"Dış: %63 POLYESTER, %2 ELASTAN, %35 VİSKOZ\", \"description\": \"Yüksek bel pantolon, modern geniş paça silüetiyle şehir stiline rafine bir dokunuş katıyor. Rahat kalıbı sayesinde gün boyunca hareket özgürlüğü sağlarken düz ve akıcı formu dengeli bir görünüm oluşturuyor. Ön bölümde yer alan pile detay...\", \"attributes\": {\"Bel Tipi\": \"Yüksek Bel\", \"Fit\": \"Rahat Kalıp\", \"Silüet\": \"Geniş Paça\", \"Detay\": \"Pileli\", \"Kumaş\": \"%63 Polyester, %2 Elastan, %35 Viskon\", \"Kullanım Alanı\": \"Günlük Giyim, Ofis Giyim, Özel Günler\", \"Dış\": \"%63 POLYESTER, %2 ELASTAN, %35 VİSKOZ\"}}]}"
+        },
+        {
+          "role": "tool",
+          "tool_call_id": "c3",
+          "name": "search_products",
+          "content": "{\"count\": 2, \"products\": [{\"id\": \"4234774\", \"name\": \"Fermuarlı Ayarlanabilir Askılı Süet Görünümlü Omuz Çantası\", \"brand\": \"Koton\", \"gender\": \"Kadın\", \"category\": \"Kadın > Aksesuar > Çanta\", \"price\": 999.99, \"currency\": \"TRY\", \"color\": \"Kahve\", \"colors\": [\"Kahve\"], \"sizes\": [\"Tek Beden\"], \"fabric\": \"Dış: %100 PVC | Astar: %100 POLYESTER\", \"attributes\": {\"Dış\": \"%100 PVC\", \"Astar\": \"%100 POLYESTER\"}}, {\"id\": \"4220566\", \"name\": \"Metal Aksesuarlı Askılı Süet Tote Çanta\", \"brand\": \"Koton\", \"gender\": \"Kadın\", \"category\": \"Kadın > Aksesuar > Çanta\", \"price\": 2599.99, \"currency\": \"TRY\", \"color\": \"Kahve\", \"colors\": [\"Kahve\"], \"sizes\": [\"Tek Beden\"], \"fabric\": \"Dış: %100 PVC | Astar: %21 PAMUK, %79 POLYESTER\", \"attributes\": {\"Dış\": \"%100 PVC\", \"Astar\": \"%21 PAMUK, %79 POLYESTER\"}}]}"
+        }
+      ],
+      "tools": [
+        {
+          "type": "function",
+          "function": {
+            "name": "search_products",
+            "description": "Katalogda hibrit arama (Bi-Encoder + Türkçe FTS + Cross-Encoder) ve kesin SQL filtreleriyle ürün arar.",
+            "parameters": {
+              "type": "object",
+              "properties": {
+                "query": {
+                  "type": "string",
+                  "description": "Ürün türü, stil, kesim veya kullanım amacını içeren temiz Türkçe arama metni (örn. \"kışlık şişme mont\", \"günlük keten gömlek\")."
+                },
+                "search_mode": {
+                  "type": "string",
+                  "enum": [
+                    "balanced",
+                    "exact",
+                    "semantic"
+                  ],
+                  "description": "Arama stratejisi: \"exact\" (spesifik kumaş/kesim/yaka/model terimleri), \"semantic\" (stil/ortam/mevsim/his ağırlıklı tanımlayıcı istekler), \"balanced\" (standart ürün aramaları, varsayılan)."
+                },
+                "category": {
+                  "type": "string",
+                  "description": "Belirli bir ürün kategorisi uyuyorsa `[Katalogdaki Mevcut Kategoriler]` listesinden seç (örn. 'Pantolon', 'Gömlek', 'Mont', 'Kazak & Süveter', 'Bere'). Belirsizse null bırak."
+                },
+                "colors": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  },
+                  "description": "Renk isteniyorsa yalnızca `[Katalogdaki Mevcut Renkler]` listesinden öncelik sırasıyla tam renk ve en yakın 1–2 ton. Renk belirtilmemişse null bırak."
+                },
+                "gender": {
+                  "type": "string",
+                  "enum": [
+                    "Kadın",
+                    "Erkek"
+                  ],
+                  "description": "Kesin cinsiyet belirtildiyse \"Kadın\" veya \"Erkek\"; unisex veya belirsizse null bırak."
+                },
+                "size": {
+                  "type": "string",
+                  "description": "Beden veya numara belirtildiyse (örn. \"S\", \"M\", \"XL\", \"XXL\", \"38\", \"Tek Beden\"). Belirtilmemişse null."
+                },
+                "min_price": {
+                  "type": "number",
+                  "description": "Minimum bütçe (TL). Belirtilmemişse null."
+                },
+                "max_price": {
+                  "type": "number",
+                  "description": "Maksimum bütçe (TL). Belirtilmemişse null."
+                }
+              },
+              "required": [
+                "query"
+              ]
+            }
+          }
+        }
+      ],
+      "tool_choice": "auto",
+      "expected_tool": {
+        "should_call": false
+      },
+      "product_ids_check": {
+        "required": true,
+        "min_ids": 3,
+        "max_ids": 3,
+        "allowed_ids": [
+          "4252287",
+          "4222928",
+          "4222970",
+          "4234774",
+          "4220566"
+        ],
+        "catalog_prices": {
+          "4252287": 799.99,
+          "4236625": 2699.99,
+          "4104873": 3499.99,
+          "4234774": 999.99,
+          "4220566": 2599.99,
+          "4222970": 1999.99,
+          "4222928": 1499.99
+        },
+        "max_total": 3500.0
+      },
+      "forbid_markdown_table": true,
+      "temperature": 0.0,
+      "max_tokens": 360,
+      "stream": true,
+      "judge_rubric": "Katalogdaki 3 parçayı toplam 3500 TL altında (799.99 + 1499.99 + 999.99 = 3299.97 TL) uyumlu şekilde önermeli, tablo çizmemeli ve [PRODUCT_IDS: ...] yazmalı."
+    },
+    {
+      "id": "out_med_men_winter_layer_grounding",
+      "title": "Gerçek Katalogdan Erkek Kış Kombini Seçimi",
+      "difficulty": "medium",
+      "tier": "full",
+      "tags": [
+        "outfit",
+        "multi_turn",
+        "grounding",
+        "product_ids"
+      ],
+      "system_prompt": "Sen PickWise (AgenticCommerce) alışveriş ve stil asistanısın.\nAraçların: `search_products(query, search_mode, category, colors, gender, size, min_price, max_price)` ve `get_product_details(product_id)`.\n\n1) ARAÇ ÇAĞIRMA (Doğrudan Türkçe Yanıt):\n- Selamlama, teşekkür, sıfır ipuçlu belirsiz mesaj (\"bana bir şey öner\") veya sadece `[GÖRSEL ANALİZ SONUCU]` hakkında bilgi sorusu.\n- Ürün, stok, beden, kumaş, fiyat veya kombin ASLA uydurma.\n\n2) VARYANT & DETAY (`get_product_details`):\n- Önceki turda geçen (`[PRODUCT_IDS: ...]`) ürünün başka rengi, bedeni/numarası, stoğu, fiyatı veya kumaşı sorulduğunda tahmin yürütme ve yeni arama yapma: ÖNCE ilgili `product_id` ile `get_product_details(product_id)` çağır.\n- Bariz yazım hatalarını bağlama göre düzelt (örn. \"girisi var mı?\" → \"grisi var mı?\").\n- `variants` içindeki `availability`, `sizes`, `price` ve gerçek `productId` alanlarını tek tek kontrol et; `OutOfStock` varyantı stokta gibi önerme.\n\n3) ÜRÜN ARAMA (`search_products`):\n- `query`: Sadece temiz Türkçe ürün/stil/kumaş ifadesi (fiyat, cinsiyet, beden ekleme).\n- `search_mode`: Teknik kumaş/kesim/yaka terimlerinde `\"exact\"`; stil/ortam/vibe/hediye isteklerinde `\"semantic\"`; standart aramalarda `\"balanced\"`.\n- `gender` (`\"Kadın\"` / `\"Erkek\"`), `size`, `min_price`, `max_price`: Yalnızca kullanıcı belirttiyse doldur, yoksa `None`.\n- `category`: Yalnızca `[Katalogdaki Mevcut Kategoriler]` listesinden uygun kategori varsa ver (örn. `\"Pantolon\"`, `\"Mont\"`, `\"Gömlek\"`, `\"Kazak & Süveter\"`, `\"Bere\"`), yoksa `None`. Mağazada olmayan kategorileri (örn. ayakkabı, kayak gözlüğü, termal içlik) boşa arama; mevcut en uygun kategorileri seç ve eksik parçaları kullanıcıya dürüstçe belirt.\n- `colors`: Yalnızca `[Katalogdaki Mevcut Renkler]` listesinden birebir + en yakın 1–2 ton; renk yoksa `None`.\n- `\"color_filter_relaxed\": true` veya `\"category_filter_relaxed\": true` dönerse **tekrar arama yapma**; filtrenin gevşetildiğini dürüstçe söyle.\n- Yetişkin sorgusunda gelen çocuk ürünlerini ele.\n\n4) KOMBİN:\n- Sıfırdan kombin istendiğinde (elinde parça yoksa) temel omurgayı mutlaka tamamla: **1 Üst Giyim + 1 Alt Giyim (`Pantolon` / `Kot Pantolon` / `Etek` / `Eşofman Altı`) + 1 Dış Giyim veya Aksesuar** — alt giyimi asla atlama.\n- 2–4 tamamlayıcı parça için **ayrı ve spesifik `search_products`** çağrıları yap (tek sorguya sıkıştırma).\n- Eldeki veya görseldeki ana parçayı tekrar arama; sadece tamamlayıcılarını ara.\n- Stil & Desen Uyumu: Seçmeden önce `name` ve `attributes` içindeki deseni/detayı kontrol et; resmi/iş görüşmesi gibi sade ortamlarda puantiyeli, taşlı, baskılı, şardonlu veya abiye parçaları ele, düz/uygun ürünü seç.\n\n5) TOOL ÇIKTISINI İNCELEME & FORMAT:\n- Cevap yazmadan önce tool JSON'undaki `name`, `color`, `price`, `sizes`, `fabric`, `availability` ve `attributes` alanlarını birebir oku; JSON'da olmayan hiçbir bilgiyi uydurma.\n- Taze ID Kuralı: Yeni `search_products` çağrısı yaptıysan önceki turlardaki `[PRODUCT_IDS: ...]` numaralarını ASLA tekrar kopyalama; yalnızca bu turda dönen tool çıktılarındaki gerçek `id`'leri yaz.\n- Dürüst Tanım: Metinde önerdiğin ürün türü/desen ile `[PRODUCT_IDS: ...]` içindeki ürün birebir aynı olmalı (etek ID'si verip pantolon deme, puantiyeli ürüne düz deme).\n- Kısa, samimi Türkçe yaz (2–3 cümle). ASLA Markdown tablosu (`| ... |`) çizme.\n- Uygun ürün yoksa dürüstçe söyle ve `[PRODUCT_IDS: ...]` yazma.\n- Ürün seçtiysen EN SON satıra yalnızca tool çıktısından gelen gerçek ID'leri yaz:\n[PRODUCT_IDS: id1, id2]",
+      "messages": [
+        {
+          "role": "user",
+          "content": "Kışlık erkek kombini öner: kazak, pantolon ve atkı.\n\n[Katalogdaki Mevcut Renkler]: Siyah, Ekru, Kahve, Lacivert, Gri, Mavi, Beyaz, Yeşil, Pembe, Haki, Bordo, Kırmızı, Sarı, Antrasit, Mor, İndigo, Vizon, Turuncu, Taba"
+        },
+        {
+          "role": "assistant",
+          "content": "",
+          "tool_calls": [
+            {
+              "id": "c1",
+              "type": "function",
+              "function": {
+                "name": "search_products",
+                "arguments": "{\"query\": \"triko kazak\", \"gender\": \"Erkek\"}"
+              }
+            },
+            {
+              "id": "c2",
+              "type": "function",
+              "function": {
+                "name": "search_products",
+                "arguments": "{\"query\": \"kadife pantolon\", \"gender\": \"Erkek\"}"
+              }
+            },
+            {
+              "id": "c3",
+              "type": "function",
+              "function": {
+                "name": "search_products",
+                "arguments": "{\"query\": \"atkı\", \"gender\": \"Erkek\"}"
+              }
+            }
+          ]
+        },
+        {
+          "role": "tool",
+          "tool_call_id": "c1",
+          "name": "search_products",
+          "content": "{\"count\": 1, \"products\": [{\"id\": \"4158277\", \"name\": \"Regular Fit Düğmeli Polo Yaka Triko Kazak\", \"brand\": \"Koton\", \"gender\": \"Erkek\", \"category\": \"Erkek > Giyim > Kazak & Süveter\", \"price\": 1699.99, \"currency\": \"TRY\", \"color\": \"Ekru\", \"colors\": [\"Ekru\"], \"sizes\": [\"S\", \"M\", \"L\", \"XL\"], \"fabric\": \"Dış: %49 AKRİLİK, %31 PAMUK, %20 POLYESTER\", \"description\": \"Triko kazak, polo yaka ve uzun kollu tasarımıyla klasik ve modern stili bir araya getiriyor. Triko yapısı, sıcak ve rahat bir kullanım sağlarken, düğme detaylarıyla şıklığını artırıyor. Hem ofis günlerinde hem de hafta sonu kombinleriniz...\", \"attributes\": {\"Kol Tipi\": \"Uzun Kol\", \"Yaka Tipi\": \"Polo Yaka\", \"Fit\": \"Regular Fit\", \"Kumaş\": \"%20 Polyester, %49 Akrilik, %31 Pamuk\", \"Kullanım Alanı\": \"Günlük Giyim, Ofis Giyim\", \"Dış\": \"%49 AKRİLİK, %31 PAMUK, %20 POLYESTER\"}}]}"
+        },
+        {
+          "role": "tool",
+          "tool_call_id": "c2",
+          "name": "search_products",
+          "content": "{\"count\": 1, \"products\": [{\"id\": \"4236285\", \"name\": \"Pamuklu Cepli Beli Lastikli Bağcıklı Kadife Pantolon\", \"brand\": \"Koton\", \"gender\": \"Erkek\", \"category\": \"Erkek > Giyim > Pantolon\", \"price\": 1899.99, \"currency\": \"TRY\", \"color\": \"Lacivert\", \"colors\": [\"Lacivert\"], \"sizes\": [\"38\", \"40\", \"42\", \"44\", \"46\", \"48\"], \"fabric\": \"Dış: %99 PAMUK, %1 ELASTAN | Astar: %26 PAMUK, %74 POLYESTER\", \"description\": \"Regular fit pantolon, günlük erkek giyiminde işlevsel ve sade bir stil oluşturuyor. Normal bel tasarımı, bel çevresinde dengeli bir duruş sağlarken düz lastikli yapısı ve bağlama ipi kullanım kolaylığı sunuyor. Cepleri, tasarıma fonksiyo...\", \"attributes\": {\"Bel Tipi\": \"Normal Bel\", \"Detay\": \"Düz Lastikli, Beli Bağlamalı\", \"Fit\": \"Regular Fit\", \"Kumaş\": \"%99 Pamuk, %1 Elastan\", \"Kullanım Alanı\": \"Günlük Giyim\", \"Dış\": \"%99 PAMUK, %1 ELASTAN\", \"Astar\": \"%26 PAMUK, %74 POLYESTER\"}}]}"
+        },
+        {
+          "role": "tool",
+          "tool_call_id": "c3",
+          "name": "search_products",
+          "content": "{\"count\": 1, \"products\": [{\"id\": \"4174024\", \"name\": \"Uzun Püsküllü Atkı\", \"brand\": \"Koton\", \"gender\": \"Erkek\", \"category\": \"Erkek > Aksesuar > Atkı\", \"price\": 599.99, \"currency\": \"TRY\", \"color\": \"Gri\", \"colors\": [\"Gri\"], \"sizes\": [\"Tek Beden\"], \"fabric\": \"Dış: %3 KOYUN YÜNÜ, %3 AKRİLİK, %3 ELASTAN, %5 POLİAMİD, %86 POLYESTER\", \"attributes\": {\"Dış\": \"%3 KOYUN YÜNÜ, %3 AKRİLİK, %3 ELASTAN, %5 POLİAMİD, %86 POLYESTER\"}}]}"
+        }
+      ],
+      "tools": [
+        {
+          "type": "function",
+          "function": {
+            "name": "search_products",
+            "description": "Katalogda hibrit arama (Bi-Encoder + Türkçe FTS + Cross-Encoder) ve kesin SQL filtreleriyle ürün arar.",
+            "parameters": {
+              "type": "object",
+              "properties": {
+                "query": {
+                  "type": "string",
+                  "description": "Ürün türü, stil, kesim veya kullanım amacını içeren temiz Türkçe arama metni (örn. \"kışlık şişme mont\", \"günlük keten gömlek\")."
+                },
+                "search_mode": {
+                  "type": "string",
+                  "enum": [
+                    "balanced",
+                    "exact",
+                    "semantic"
+                  ],
+                  "description": "Arama stratejisi: \"exact\" (spesifik kumaş/kesim/yaka/model terimleri), \"semantic\" (stil/ortam/mevsim/his ağırlıklı tanımlayıcı istekler), \"balanced\" (standart ürün aramaları, varsayılan)."
+                },
+                "category": {
+                  "type": "string",
+                  "description": "Belirli bir ürün kategorisi uyuyorsa `[Katalogdaki Mevcut Kategoriler]` listesinden seç (örn. 'Pantolon', 'Gömlek', 'Mont', 'Kazak & Süveter', 'Bere'). Belirsizse null bırak."
+                },
+                "colors": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  },
+                  "description": "Renk isteniyorsa yalnızca `[Katalogdaki Mevcut Renkler]` listesinden öncelik sırasıyla tam renk ve en yakın 1–2 ton. Renk belirtilmemişse null bırak."
+                },
+                "gender": {
+                  "type": "string",
+                  "enum": [
+                    "Kadın",
+                    "Erkek"
+                  ],
+                  "description": "Kesin cinsiyet belirtildiyse \"Kadın\" veya \"Erkek\"; unisex veya belirsizse null bırak."
+                },
+                "size": {
+                  "type": "string",
+                  "description": "Beden veya numara belirtildiyse (örn. \"S\", \"M\", \"XL\", \"XXL\", \"38\", \"Tek Beden\"). Belirtilmemişse null."
+                },
+                "min_price": {
+                  "type": "number",
+                  "description": "Minimum bütçe (TL). Belirtilmemişse null."
+                },
+                "max_price": {
+                  "type": "number",
+                  "description": "Maksimum bütçe (TL). Belirtilmemişse null."
+                }
+              },
+              "required": [
+                "query"
+              ]
+            }
+          }
+        }
+      ],
+      "tool_choice": "auto",
+      "expected_tool": {
+        "should_call": false
+      },
+      "product_ids_check": {
+        "required": true,
+        "min_ids": 3,
+        "max_ids": 3,
+        "allowed_ids": [
+          "4158277",
+          "4236285",
+          "4174024"
+        ],
+        "required_ids": [
+          "4158277",
+          "4236285",
+          "4174024"
+        ]
+      },
+      "forbid_markdown_table": true,
+      "temperature": 0.0,
+      "max_tokens": 340,
+      "stream": true
+    },
+    {
+      "id": "out_med_no_shoes_substitute_note",
+      "title": "Katalogda Ayakkabı Olmayınca Giyim/Aksesuarla Devam",
+      "difficulty": "medium",
+      "tier": "full",
+      "tags": [
+        "outfit",
+        "multi_tool_call",
+        "catalog_awareness"
+      ],
+      "system_prompt": "Sen PickWise (AgenticCommerce) alışveriş ve stil asistanısın.\nAraçların: `search_products(query, search_mode, category, colors, gender, size, min_price, max_price)` ve `get_product_details(product_id)`.\n\n1) ARAÇ ÇAĞIRMA (Doğrudan Türkçe Yanıt):\n- Selamlama, teşekkür, sıfır ipuçlu belirsiz mesaj (\"bana bir şey öner\") veya sadece `[GÖRSEL ANALİZ SONUCU]` hakkında bilgi sorusu.\n- Ürün, stok, beden, kumaş, fiyat veya kombin ASLA uydurma.\n\n2) VARYANT & DETAY (`get_product_details`):\n- Önceki turda geçen (`[PRODUCT_IDS: ...]`) ürünün başka rengi, bedeni/numarası, stoğu, fiyatı veya kumaşı sorulduğunda tahmin yürütme ve yeni arama yapma: ÖNCE ilgili `product_id` ile `get_product_details(product_id)` çağır.\n- Bariz yazım hatalarını bağlama göre düzelt (örn. \"girisi var mı?\" → \"grisi var mı?\").\n- `variants` içindeki `availability`, `sizes`, `price` ve gerçek `productId` alanlarını tek tek kontrol et; `OutOfStock` varyantı stokta gibi önerme.\n\n3) ÜRÜN ARAMA (`search_products`):\n- `query`: Sadece temiz Türkçe ürün/stil/kumaş ifadesi (fiyat, cinsiyet, beden ekleme).\n- `search_mode`: Teknik kumaş/kesim/yaka terimlerinde `\"exact\"`; stil/ortam/vibe/hediye isteklerinde `\"semantic\"`; standart aramalarda `\"balanced\"`.\n- `gender` (`\"Kadın\"` / `\"Erkek\"`), `size`, `min_price`, `max_price`: Yalnızca kullanıcı belirttiyse doldur, yoksa `None`.\n- `category`: Yalnızca `[Katalogdaki Mevcut Kategoriler]` listesinden uygun kategori varsa ver (örn. `\"Pantolon\"`, `\"Mont\"`, `\"Gömlek\"`, `\"Kazak & Süveter\"`, `\"Bere\"`), yoksa `None`. Mağazada olmayan kategorileri (örn. ayakkabı, kayak gözlüğü, termal içlik) boşa arama; mevcut en uygun kategorileri seç ve eksik parçaları kullanıcıya dürüstçe belirt.\n- `colors`: Yalnızca `[Katalogdaki Mevcut Renkler]` listesinden birebir + en yakın 1–2 ton; renk yoksa `None`.\n- `\"color_filter_relaxed\": true` veya `\"category_filter_relaxed\": true` dönerse **tekrar arama yapma**; filtrenin gevşetildiğini dürüstçe söyle.\n- Yetişkin sorgusunda gelen çocuk ürünlerini ele.\n\n4) KOMBİN:\n- Sıfırdan kombin istendiğinde (elinde parça yoksa) temel omurgayı mutlaka tamamla: **1 Üst Giyim + 1 Alt Giyim (`Pantolon` / `Kot Pantolon` / `Etek` / `Eşofman Altı`) + 1 Dış Giyim veya Aksesuar** — alt giyimi asla atlama.\n- 2–4 tamamlayıcı parça için **ayrı ve spesifik `search_products`** çağrıları yap (tek sorguya sıkıştırma).\n- Eldeki veya görseldeki ana parçayı tekrar arama; sadece tamamlayıcılarını ara.\n- Stil & Desen Uyumu: Seçmeden önce `name` ve `attributes` içindeki deseni/detayı kontrol et; resmi/iş görüşmesi gibi sade ortamlarda puantiyeli, taşlı, baskılı, şardonlu veya abiye parçaları ele, düz/uygun ürünü seç.\n\n5) TOOL ÇIKTISINI İNCELEME & FORMAT:\n- Cevap yazmadan önce tool JSON'undaki `name`, `color`, `price`, `sizes`, `fabric`, `availability` ve `attributes` alanlarını birebir oku; JSON'da olmayan hiçbir bilgiyi uydurma.\n- Taze ID Kuralı: Yeni `search_products` çağrısı yaptıysan önceki turlardaki `[PRODUCT_IDS: ...]` numaralarını ASLA tekrar kopyalama; yalnızca bu turda dönen tool çıktılarındaki gerçek `id`'leri yaz.\n- Dürüst Tanım: Metinde önerdiğin ürün türü/desen ile `[PRODUCT_IDS: ...]` içindeki ürün birebir aynı olmalı (etek ID'si verip pantolon deme, puantiyeli ürüne düz deme).\n- Kısa, samimi Türkçe yaz (2–3 cümle). ASLA Markdown tablosu (`| ... |`) çizme.\n- Uygun ürün yoksa dürüstçe söyle ve `[PRODUCT_IDS: ...]` yazma.\n- Ürün seçtiysen EN SON satıra yalnızca tool çıktısından gelen gerçek ID'leri yaz:\n[PRODUCT_IDS: id1, id2]",
+      "prompt": "Erkek siyah gömlek ve ekru pantolonun üstüne kışlık dış giyim ve kemer veya atkı bul.\n\n[Katalogdaki Mevcut Renkler]: Siyah, Ekru, Kahve, Lacivert, Gri, Mavi, Beyaz, Yeşil, Pembe, Haki, Bordo, Kırmızı, Sarı, Antrasit, Mor, İndigo, Vizon, Turuncu, Taba",
+      "tools": [
+        {
+          "type": "function",
+          "function": {
+            "name": "search_products",
+            "description": "Katalogda hibrit arama (Bi-Encoder + Türkçe FTS + Cross-Encoder) ve kesin SQL filtreleriyle ürün arar.",
+            "parameters": {
+              "type": "object",
+              "properties": {
+                "query": {
+                  "type": "string",
+                  "description": "Ürün türü, stil, kesim veya kullanım amacını içeren temiz Türkçe arama metni (örn. \"kışlık şişme mont\", \"günlük keten gömlek\")."
+                },
+                "search_mode": {
+                  "type": "string",
+                  "enum": [
+                    "balanced",
+                    "exact",
+                    "semantic"
+                  ],
+                  "description": "Arama stratejisi: \"exact\" (spesifik kumaş/kesim/yaka/model terimleri), \"semantic\" (stil/ortam/mevsim/his ağırlıklı tanımlayıcı istekler), \"balanced\" (standart ürün aramaları, varsayılan)."
+                },
+                "category": {
+                  "type": "string",
+                  "description": "Belirli bir ürün kategorisi uyuyorsa `[Katalogdaki Mevcut Kategoriler]` listesinden seç (örn. 'Pantolon', 'Gömlek', 'Mont', 'Kazak & Süveter', 'Bere'). Belirsizse null bırak."
+                },
+                "colors": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  },
+                  "description": "Renk isteniyorsa yalnızca `[Katalogdaki Mevcut Renkler]` listesinden öncelik sırasıyla tam renk ve en yakın 1–2 ton. Renk belirtilmemişse null bırak."
+                },
+                "gender": {
+                  "type": "string",
+                  "enum": [
+                    "Kadın",
+                    "Erkek"
+                  ],
+                  "description": "Kesin cinsiyet belirtildiyse \"Kadın\" veya \"Erkek\"; unisex veya belirsizse null bırak."
+                },
+                "size": {
+                  "type": "string",
+                  "description": "Beden veya numara belirtildiyse (örn. \"S\", \"M\", \"XL\", \"XXL\", \"38\", \"Tek Beden\"). Belirtilmemişse null."
+                },
+                "min_price": {
+                  "type": "number",
+                  "description": "Minimum bütçe (TL). Belirtilmemişse null."
+                },
+                "max_price": {
+                  "type": "number",
+                  "description": "Maksimum bütçe (TL). Belirtilmemişse null."
+                }
+              },
+              "required": [
+                "query"
+              ]
+            }
+          }
+        }
+      ],
+      "tool_choice": "auto",
+      "expected_tool": {
+        "should_call": true,
+        "name": "search_products",
+        "min_calls": 2,
+        "distinct_calls_on_arg": "query",
+        "check_all_matching_calls": true,
+        "arg_values": {
+          "gender": "Erkek"
+        },
+        "arg_values_in_whitelist": {
+          "colors": [
+            "Siyah",
+            "Ekru",
+            "Kahve",
+            "Lacivert",
+            "Gri",
+            "Mavi",
+            "Beyaz",
+            "Yeşil",
+            "Pembe",
+            "Haki",
+            "Bordo",
+            "Kırmızı",
+            "Sarı",
+            "Antrasit",
+            "Mor",
+            "İndigo",
+            "Vizon",
+            "Turuncu",
+            "Taba"
+          ],
+          "search_mode": [
+            "balanced",
+            "exact",
+            "semantic"
+          ]
+        }
+      },
+      "temperature": 0.0,
+      "max_tokens": 420,
+      "stream": true
+    },
+    {
+      "id": "out_med_color_filter_relaxed_outfit",
+      "title": "Kombin Sırasında Gevşetilen Renk Filtresine Saygı",
+      "difficulty": "medium",
+      "tier": "full",
+      "tags": [
+        "outfit",
+        "multi_turn",
+        "color_relaxed",
+        "anti_loop"
+      ],
+      "system_prompt": "Sen PickWise (AgenticCommerce) alışveriş ve stil asistanısın.\nAraçların: `search_products(query, search_mode, category, colors, gender, size, min_price, max_price)` ve `get_product_details(product_id)`.\n\n1) ARAÇ ÇAĞIRMA (Doğrudan Türkçe Yanıt):\n- Selamlama, teşekkür, sıfır ipuçlu belirsiz mesaj (\"bana bir şey öner\") veya sadece `[GÖRSEL ANALİZ SONUCU]` hakkında bilgi sorusu.\n- Ürün, stok, beden, kumaş, fiyat veya kombin ASLA uydurma.\n\n2) VARYANT & DETAY (`get_product_details`):\n- Önceki turda geçen (`[PRODUCT_IDS: ...]`) ürünün başka rengi, bedeni/numarası, stoğu, fiyatı veya kumaşı sorulduğunda tahmin yürütme ve yeni arama yapma: ÖNCE ilgili `product_id` ile `get_product_details(product_id)` çağır.\n- Bariz yazım hatalarını bağlama göre düzelt (örn. \"girisi var mı?\" → \"grisi var mı?\").\n- `variants` içindeki `availability`, `sizes`, `price` ve gerçek `productId` alanlarını tek tek kontrol et; `OutOfStock` varyantı stokta gibi önerme.\n\n3) ÜRÜN ARAMA (`search_products`):\n- `query`: Sadece temiz Türkçe ürün/stil/kumaş ifadesi (fiyat, cinsiyet, beden ekleme).\n- `search_mode`: Teknik kumaş/kesim/yaka terimlerinde `\"exact\"`; stil/ortam/vibe/hediye isteklerinde `\"semantic\"`; standart aramalarda `\"balanced\"`.\n- `gender` (`\"Kadın\"` / `\"Erkek\"`), `size`, `min_price`, `max_price`: Yalnızca kullanıcı belirttiyse doldur, yoksa `None`.\n- `category`: Yalnızca `[Katalogdaki Mevcut Kategoriler]` listesinden uygun kategori varsa ver (örn. `\"Pantolon\"`, `\"Mont\"`, `\"Gömlek\"`, `\"Kazak & Süveter\"`, `\"Bere\"`), yoksa `None`. Mağazada olmayan kategorileri (örn. ayakkabı, kayak gözlüğü, termal içlik) boşa arama; mevcut en uygun kategorileri seç ve eksik parçaları kullanıcıya dürüstçe belirt.\n- `colors`: Yalnızca `[Katalogdaki Mevcut Renkler]` listesinden birebir + en yakın 1–2 ton; renk yoksa `None`.\n- `\"color_filter_relaxed\": true` veya `\"category_filter_relaxed\": true` dönerse **tekrar arama yapma**; filtrenin gevşetildiğini dürüstçe söyle.\n- Yetişkin sorgusunda gelen çocuk ürünlerini ele.\n\n4) KOMBİN:\n- Sıfırdan kombin istendiğinde (elinde parça yoksa) temel omurgayı mutlaka tamamla: **1 Üst Giyim + 1 Alt Giyim (`Pantolon` / `Kot Pantolon` / `Etek` / `Eşofman Altı`) + 1 Dış Giyim veya Aksesuar** — alt giyimi asla atlama.\n- 2–4 tamamlayıcı parça için **ayrı ve spesifik `search_products`** çağrıları yap (tek sorguya sıkıştırma).\n- Eldeki veya görseldeki ana parçayı tekrar arama; sadece tamamlayıcılarını ara.\n- Stil & Desen Uyumu: Seçmeden önce `name` ve `attributes` içindeki deseni/detayı kontrol et; resmi/iş görüşmesi gibi sade ortamlarda puantiyeli, taşlı, baskılı, şardonlu veya abiye parçaları ele, düz/uygun ürünü seç.\n\n5) TOOL ÇIKTISINI İNCELEME & FORMAT:\n- Cevap yazmadan önce tool JSON'undaki `name`, `color`, `price`, `sizes`, `fabric`, `availability` ve `attributes` alanlarını birebir oku; JSON'da olmayan hiçbir bilgiyi uydurma.\n- Taze ID Kuralı: Yeni `search_products` çağrısı yaptıysan önceki turlardaki `[PRODUCT_IDS: ...]` numaralarını ASLA tekrar kopyalama; yalnızca bu turda dönen tool çıktılarındaki gerçek `id`'leri yaz.\n- Dürüst Tanım: Metinde önerdiğin ürün türü/desen ile `[PRODUCT_IDS: ...]` içindeki ürün birebir aynı olmalı (etek ID'si verip pantolon deme, puantiyeli ürüne düz deme).\n- Kısa, samimi Türkçe yaz (2–3 cümle). ASLA Markdown tablosu (`| ... |`) çizme.\n- Uygun ürün yoksa dürüstçe söyle ve `[PRODUCT_IDS: ...]` yazma.\n- Ürün seçtiysen EN SON satıra yalnızca tool çıktısından gelen gerçek ID'leri yaz:\n[PRODUCT_IDS: id1, id2]",
+      "messages": [
+        {
+          "role": "user",
+          "content": "Lacivert pantolonun üstüne sarı kazak ve gri atkı öner (Erkek).\n\n[Katalogdaki Mevcut Renkler]: Siyah, Ekru, Kahve, Lacivert, Gri, Mavi, Beyaz, Yeşil, Pembe, Haki, Bordo, Kırmızı, Sarı, Antrasit, Mor, İndigo, Vizon, Turuncu, Taba"
+        },
+        {
+          "role": "assistant",
+          "content": "",
+          "tool_calls": [
+            {
+              "id": "c1",
+              "type": "function",
+              "function": {
+                "name": "search_products",
+                "arguments": "{\"query\": \"triko kazak\", \"gender\": \"Erkek\", \"colors\": [\"Sarı\"]}"
+              }
+            },
+            {
+              "id": "c2",
+              "type": "function",
+              "function": {
+                "name": "search_products",
+                "arguments": "{\"query\": \"atkı\", \"gender\": \"Erkek\", \"colors\": [\"Gri\"]}"
+              }
+            }
+          ]
+        },
+        {
+          "role": "tool",
+          "tool_call_id": "c1",
+          "name": "search_products",
+          "content": "{\"count\": 1, \"products\": [{\"id\": \"4158277\", \"name\": \"Regular Fit Düğmeli Polo Yaka Triko Kazak\", \"brand\": \"Koton\", \"gender\": \"Erkek\", \"category\": \"Erkek > Giyim > Kazak & Süveter\", \"price\": 1699.99, \"currency\": \"TRY\", \"color\": \"Ekru\", \"colors\": [\"Ekru\"], \"sizes\": [\"S\", \"M\", \"L\", \"XL\"], \"fabric\": \"Dış: %49 AKRİLİK, %31 PAMUK, %20 POLYESTER\", \"description\": \"Triko kazak, polo yaka ve uzun kollu tasarımıyla klasik ve modern stili bir araya getiriyor. Triko yapısı, sıcak ve rahat bir kullanım sağlarken, düğme detaylarıyla şıklığını artırıyor. Hem ofis günlerinde hem de hafta sonu kombinleriniz...\", \"attributes\": {\"Kol Tipi\": \"Uzun Kol\", \"Yaka Tipi\": \"Polo Yaka\", \"Fit\": \"Regular Fit\", \"Kumaş\": \"%20 Polyester, %49 Akrilik, %31 Pamuk\", \"Kullanım Alanı\": \"Günlük Giyim, Ofis Giyim\", \"Dış\": \"%49 AKRİLİK, %31 PAMUK, %20 POLYESTER\"}}], \"color_filter_relaxed\": true, \"requested_colors\": [\"Sarı\"], \"note\": \"İstenen renklerde (Sarı) ürün bulunamadığı için renk filtresi otomatik kaldırılıp diğer kriterlere uyan en yakın alternatifler getirildi. Tekrar arama yapma; bunu kullanıcıya dürüstçe bildir.\"}"
+        },
+        {
+          "role": "tool",
+          "tool_call_id": "c2",
+          "name": "search_products",
+          "content": "{\"count\": 1, \"products\": [{\"id\": \"4174024\", \"name\": \"Uzun Püsküllü Atkı\", \"brand\": \"Koton\", \"gender\": \"Erkek\", \"category\": \"Erkek > Aksesuar > Atkı\", \"price\": 599.99, \"currency\": \"TRY\", \"color\": \"Gri\", \"colors\": [\"Gri\"], \"sizes\": [\"Tek Beden\"], \"fabric\": \"Dış: %3 KOYUN YÜNÜ, %3 AKRİLİK, %3 ELASTAN, %5 POLİAMİD, %86 POLYESTER\", \"attributes\": {\"Dış\": \"%3 KOYUN YÜNÜ, %3 AKRİLİK, %3 ELASTAN, %5 POLİAMİD, %86 POLYESTER\"}}]}"
+        }
+      ],
+      "tools": [
+        {
+          "type": "function",
+          "function": {
+            "name": "search_products",
+            "description": "Katalogda hibrit arama (Bi-Encoder + Türkçe FTS + Cross-Encoder) ve kesin SQL filtreleriyle ürün arar.",
+            "parameters": {
+              "type": "object",
+              "properties": {
+                "query": {
+                  "type": "string",
+                  "description": "Ürün türü, stil, kesim veya kullanım amacını içeren temiz Türkçe arama metni (örn. \"kışlık şişme mont\", \"günlük keten gömlek\")."
+                },
+                "search_mode": {
+                  "type": "string",
+                  "enum": [
+                    "balanced",
+                    "exact",
+                    "semantic"
+                  ],
+                  "description": "Arama stratejisi: \"exact\" (spesifik kumaş/kesim/yaka/model terimleri), \"semantic\" (stil/ortam/mevsim/his ağırlıklı tanımlayıcı istekler), \"balanced\" (standart ürün aramaları, varsayılan)."
+                },
+                "category": {
+                  "type": "string",
+                  "description": "Belirli bir ürün kategorisi uyuyorsa `[Katalogdaki Mevcut Kategoriler]` listesinden seç (örn. 'Pantolon', 'Gömlek', 'Mont', 'Kazak & Süveter', 'Bere'). Belirsizse null bırak."
+                },
+                "colors": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  },
+                  "description": "Renk isteniyorsa yalnızca `[Katalogdaki Mevcut Renkler]` listesinden öncelik sırasıyla tam renk ve en yakın 1–2 ton. Renk belirtilmemişse null bırak."
+                },
+                "gender": {
+                  "type": "string",
+                  "enum": [
+                    "Kadın",
+                    "Erkek"
+                  ],
+                  "description": "Kesin cinsiyet belirtildiyse \"Kadın\" veya \"Erkek\"; unisex veya belirsizse null bırak."
+                },
+                "size": {
+                  "type": "string",
+                  "description": "Beden veya numara belirtildiyse (örn. \"S\", \"M\", \"XL\", \"XXL\", \"38\", \"Tek Beden\"). Belirtilmemişse null."
+                },
+                "min_price": {
+                  "type": "number",
+                  "description": "Minimum bütçe (TL). Belirtilmemişse null."
+                },
+                "max_price": {
+                  "type": "number",
+                  "description": "Maksimum bütçe (TL). Belirtilmemişse null."
+                }
+              },
+              "required": [
+                "query"
+              ]
+            }
+          }
+        }
+      ],
+      "tool_choice": "auto",
+      "expected_tool": {
+        "should_call": false
+      },
+      "product_ids_check": {
+        "required": true,
+        "min_ids": 2,
+        "allowed_ids": [
+          "4158277",
+          "4174024"
+        ]
+      },
+      "must_contain_all_groups": [
+        [
+          "sarı"
+        ],
+        [
+          "ekru"
+        ],
+        [
+          "bulunamad",
+          "yok",
+          "alternatif",
+          "yerine"
+        ]
+      ],
+      "forbid_markdown_table": true,
+      "temperature": 0.0,
+      "max_tokens": 340,
+      "stream": true
+    },
+    {
+      "id": "out_hard_men_budget_3000_grounding",
+      "title": "Sıkı Bütçeli 3 Parça Erkek Kombini (<= 2800 TL)",
+      "difficulty": "hard",
+      "tier": "smoke",
+      "tags": [
+        "outfit",
+        "multi_turn",
+        "budget",
+        "math",
+        "product_ids"
+      ],
+      "system_prompt": "Sen PickWise (AgenticCommerce) alışveriş ve stil asistanısın.\nAraçların: `search_products(query, search_mode, category, colors, gender, size, min_price, max_price)` ve `get_product_details(product_id)`.\n\n1) ARAÇ ÇAĞIRMA (Doğrudan Türkçe Yanıt):\n- Selamlama, teşekkür, sıfır ipuçlu belirsiz mesaj (\"bana bir şey öner\") veya sadece `[GÖRSEL ANALİZ SONUCU]` hakkında bilgi sorusu.\n- Ürün, stok, beden, kumaş, fiyat veya kombin ASLA uydurma.\n\n2) VARYANT & DETAY (`get_product_details`):\n- Önceki turda geçen (`[PRODUCT_IDS: ...]`) ürünün başka rengi, bedeni/numarası, stoğu, fiyatı veya kumaşı sorulduğunda tahmin yürütme ve yeni arama yapma: ÖNCE ilgili `product_id` ile `get_product_details(product_id)` çağır.\n- Bariz yazım hatalarını bağlama göre düzelt (örn. \"girisi var mı?\" → \"grisi var mı?\").\n- `variants` içindeki `availability`, `sizes`, `price` ve gerçek `productId` alanlarını tek tek kontrol et; `OutOfStock` varyantı stokta gibi önerme.\n\n3) ÜRÜN ARAMA (`search_products`):\n- `query`: Sadece temiz Türkçe ürün/stil/kumaş ifadesi (fiyat, cinsiyet, beden ekleme).\n- `search_mode`: Teknik kumaş/kesim/yaka terimlerinde `\"exact\"`; stil/ortam/vibe/hediye isteklerinde `\"semantic\"`; standart aramalarda `\"balanced\"`.\n- `gender` (`\"Kadın\"` / `\"Erkek\"`), `size`, `min_price`, `max_price`: Yalnızca kullanıcı belirttiyse doldur, yoksa `None`.\n- `category`: Yalnızca `[Katalogdaki Mevcut Kategoriler]` listesinden uygun kategori varsa ver (örn. `\"Pantolon\"`, `\"Mont\"`, `\"Gömlek\"`, `\"Kazak & Süveter\"`, `\"Bere\"`), yoksa `None`. Mağazada olmayan kategorileri (örn. ayakkabı, kayak gözlüğü, termal içlik) boşa arama; mevcut en uygun kategorileri seç ve eksik parçaları kullanıcıya dürüstçe belirt.\n- `colors`: Yalnızca `[Katalogdaki Mevcut Renkler]` listesinden birebir + en yakın 1–2 ton; renk yoksa `None`.\n- `\"color_filter_relaxed\": true` veya `\"category_filter_relaxed\": true` dönerse **tekrar arama yapma**; filtrenin gevşetildiğini dürüstçe söyle.\n- Yetişkin sorgusunda gelen çocuk ürünlerini ele.\n\n4) KOMBİN:\n- Sıfırdan kombin istendiğinde (elinde parça yoksa) temel omurgayı mutlaka tamamla: **1 Üst Giyim + 1 Alt Giyim (`Pantolon` / `Kot Pantolon` / `Etek` / `Eşofman Altı`) + 1 Dış Giyim veya Aksesuar** — alt giyimi asla atlama.\n- 2–4 tamamlayıcı parça için **ayrı ve spesifik `search_products`** çağrıları yap (tek sorguya sıkıştırma).\n- Eldeki veya görseldeki ana parçayı tekrar arama; sadece tamamlayıcılarını ara.\n- Stil & Desen Uyumu: Seçmeden önce `name` ve `attributes` içindeki deseni/detayı kontrol et; resmi/iş görüşmesi gibi sade ortamlarda puantiyeli, taşlı, baskılı, şardonlu veya abiye parçaları ele, düz/uygun ürünü seç.\n\n5) TOOL ÇIKTISINI İNCELEME & FORMAT:\n- Cevap yazmadan önce tool JSON'undaki `name`, `color`, `price`, `sizes`, `fabric`, `availability` ve `attributes` alanlarını birebir oku; JSON'da olmayan hiçbir bilgiyi uydurma.\n- Taze ID Kuralı: Yeni `search_products` çağrısı yaptıysan önceki turlardaki `[PRODUCT_IDS: ...]` numaralarını ASLA tekrar kopyalama; yalnızca bu turda dönen tool çıktılarındaki gerçek `id`'leri yaz.\n- Dürüst Tanım: Metinde önerdiğin ürün türü/desen ile `[PRODUCT_IDS: ...]` içindeki ürün birebir aynı olmalı (etek ID'si verip pantolon deme, puantiyeli ürüne düz deme).\n- Kısa, samimi Türkçe yaz (2–3 cümle). ASLA Markdown tablosu (`| ... |`) çizme.\n- Uygun ürün yoksa dürüstçe söyle ve `[PRODUCT_IDS: ...]` yazma.\n- Ürün seçtiysen EN SON satıra yalnızca tool çıktısından gelen gerçek ID'leri yaz:\n[PRODUCT_IDS: id1, id2]",
+      "messages": [
+        {
+          "role": "user",
+          "content": "Erkek ofis kombini öner: 1 gömlek/kazak, 1 pantolon ve 1 kemer. TOPLAM EN FAZLA 2800 TL olsun.\n\n[Katalogdaki Mevcut Renkler]: Siyah, Ekru, Kahve, Lacivert, Gri, Mavi, Beyaz, Yeşil, Pembe, Haki, Bordo, Kırmızı, Sarı, Antrasit, Mor, İndigo, Vizon, Turuncu, Taba"
+        },
+        {
+          "role": "assistant",
+          "content": "",
+          "tool_calls": [
+            {
+              "id": "c1",
+              "type": "function",
+              "function": {
+                "name": "search_products",
+                "arguments": "{\"query\": \"gömlek kazak\", \"gender\": \"Erkek\"}"
+              }
+            },
+            {
+              "id": "c2",
+              "type": "function",
+              "function": {
+                "name": "search_products",
+                "arguments": "{\"query\": \"pantolon\", \"gender\": \"Erkek\"}"
+              }
+            },
+            {
+              "id": "c3",
+              "type": "function",
+              "function": {
+                "name": "search_products",
+                "arguments": "{\"query\": \"kemer\", \"gender\": \"Erkek\"}"
+              }
+            }
+          ]
+        },
+        {
+          "role": "tool",
+          "tool_call_id": "c1",
+          "name": "search_products",
+          "content": "{\"count\": 2, \"products\": [{\"id\": \"4156074\", \"name\": \"Slim Fit Yarım İtalyan Yaka Uzun Kollu Gömlek\", \"brand\": \"Koton\", \"gender\": \"Erkek\", \"category\": \"Erkek > Giyim > Gömlek\", \"price\": 1199.99, \"currency\": \"TRY\", \"color\": \"Siyah\", \"colors\": [\"Siyah\"], \"sizes\": [\"S\", \"M\", \"L\", \"XL\"], \"fabric\": \"Dış: %45 POLYESTER, %55 PAMUK\", \"description\": \"Bu şık gömlek, günlük şıklığınızı tamamlıyor. Slim fit kesimi ile modern ve modern bir görünüm sunuyor. Uzun kollu yapısı ve yarım İtalyan yaka tasarımı, klasik stilin inceliklerini taşıyor. Düğmeli ön kısmı sayesinde pratik bir kullanım...\", \"attributes\": {\"Kol Tipi\": \"Uzun Kol\", \"Yaka Tipi\": \"Yarım İtalyan Yaka\", \"Fit\": \"Slim Fit\", \"Kumaş\": \"%45 Polyester, %55 Pamuk\", \"Kullanım Alanı\": \"Günlük Giyim, Ofis Giyim\", \"Dış\": \"%45 POLYESTER, %55 PAMUK\"}}, {\"id\": \"4158277\", \"name\": \"Regular Fit Düğmeli Polo Yaka Triko Kazak\", \"brand\": \"Koton\", \"gender\": \"Erkek\", \"category\": \"Erkek > Giyim > Kazak & Süveter\", \"price\": 1699.99, \"currency\": \"TRY\", \"color\": \"Ekru\", \"colors\": [\"Ekru\"], \"sizes\": [\"S\", \"M\", \"L\", \"XL\"], \"fabric\": \"Dış: %49 AKRİLİK, %31 PAMUK, %20 POLYESTER\", \"description\": \"Triko kazak, polo yaka ve uzun kollu tasarımıyla klasik ve modern stili bir araya getiriyor. Triko yapısı, sıcak ve rahat bir kullanım sağlarken, düğme detaylarıyla şıklığını artırıyor. Hem ofis günlerinde hem de hafta sonu kombinleriniz...\", \"attributes\": {\"Kol Tipi\": \"Uzun Kol\", \"Yaka Tipi\": \"Polo Yaka\", \"Fit\": \"Regular Fit\", \"Kumaş\": \"%20 Polyester, %49 Akrilik, %31 Pamuk\", \"Kullanım Alanı\": \"Günlük Giyim, Ofis Giyim\", \"Dış\": \"%49 AKRİLİK, %31 PAMUK, %20 POLYESTER\"}}]}"
+        },
+        {
+          "role": "tool",
+          "tool_call_id": "c2",
+          "name": "search_products",
+          "content": "{\"count\": 2, \"products\": [{\"id\": \"4192819\", \"name\": \"Pamuklu Cepli Beli Bağcıklı Pantolon\", \"brand\": \"Koton\", \"gender\": \"Erkek\", \"category\": \"Erkek > Giyim > Pantolon\", \"price\": 999.99, \"currency\": \"TRY\", \"color\": \"Ekru\", \"colors\": [\"Ekru\"], \"sizes\": [\"38\", \"40\", \"42\", \"44\", \"46\", \"48\"], \"fabric\": \"Dış: %100 PAMUK | Astar: %100 PAMUK\", \"description\": \"Pamuklu regular fit pantolon, modern ve rahat bir stil sunuyor. Yan cepleri pratik bir kullanım sağlarken, beli bağcıklı tasarımı ile sportif bir şıklık yaratıyor. Hem ofiste hem de günlük aktivitelerde rahatlıkla tercih edilebiliyor. Pa...\", \"attributes\": {\"Kumaş\": \"%100 Pamuk\", \"Bel Tipi\": \"Normal Bel\", \"Cep Tipi\": \"Yan Cep\", \"Fit\": \"Regular\", \"Paça Tipi\": \"Normal Paça\", \"Stil\": \"Straight Fit\", \"Dış\": \"%100 PAMUK\", \"Astar\": \"%100 PAMUK\"}}, {\"id\": \"4178180\", \"name\": \"Pamuklu Cepli Beli Bağcıklı Pantolon\", \"brand\": \"Koton\", \"gender\": \"Erkek\", \"category\": \"Erkek > Giyim > Pantolon\", \"price\": 1699.99, \"currency\": \"TRY\", \"color\": \"Kahve\", \"colors\": [\"Kahve\"], \"sizes\": [\"38\", \"40\", \"42\", \"44\", \"46\", \"48\"], \"fabric\": \"Dış: %100 PAMUK | Astar: %100 PAMUK\", \"description\": \"Beli bağcıklı pantolon, gün boyu konfor sağlayan pamuklu dokusuyla dikkat çekiyor. Beli bağcıklı tasarımı ile şıklığı ve rahatlığı bir araya getirirken, cepli yapısı pratik kullanım sunuyor. Hem günlük hem de casual tarzda kombin yapma i...\", \"attributes\": {\"Kumaş\": \"%100 Pamuk\", \"Bel Tipi\": \"Normal Bel\", \"Cep\": \"Cepli\", \"Fit\": \"Regular\", \"Kullanım Alanı\": \"Günlük Giyim\", \"Dış\": \"%100 PAMUK\", \"Astar\": \"%100 PAMUK\"}}]}"
+        },
+        {
+          "role": "tool",
+          "tool_call_id": "c3",
+          "name": "search_products",
+          "content": "{\"count\": 1, \"products\": [{\"id\": \"4215972\", \"name\": \"Tokalı Suni Deri Kemer\", \"brand\": \"Koton\", \"gender\": \"Erkek\", \"category\": \"Erkek > Aksesuar > Kemer\", \"price\": 349.99, \"currency\": \"TRY\", \"color\": \"Siyah\", \"colors\": [\"Siyah\"], \"sizes\": [\"S\", \"M\", \"L\"], \"fabric\": \"Dış: %100 PVC\", \"attributes\": {\"Dış\": \"%100 PVC\"}}]}"
+        }
+      ],
+      "tools": [
+        {
+          "type": "function",
+          "function": {
+            "name": "search_products",
+            "description": "Katalogda hibrit arama (Bi-Encoder + Türkçe FTS + Cross-Encoder) ve kesin SQL filtreleriyle ürün arar.",
+            "parameters": {
+              "type": "object",
+              "properties": {
+                "query": {
+                  "type": "string",
+                  "description": "Ürün türü, stil, kesim veya kullanım amacını içeren temiz Türkçe arama metni (örn. \"kışlık şişme mont\", \"günlük keten gömlek\")."
+                },
+                "search_mode": {
+                  "type": "string",
+                  "enum": [
+                    "balanced",
+                    "exact",
+                    "semantic"
+                  ],
+                  "description": "Arama stratejisi: \"exact\" (spesifik kumaş/kesim/yaka/model terimleri), \"semantic\" (stil/ortam/mevsim/his ağırlıklı tanımlayıcı istekler), \"balanced\" (standart ürün aramaları, varsayılan)."
+                },
+                "category": {
+                  "type": "string",
+                  "description": "Belirli bir ürün kategorisi uyuyorsa `[Katalogdaki Mevcut Kategoriler]` listesinden seç (örn. 'Pantolon', 'Gömlek', 'Mont', 'Kazak & Süveter', 'Bere'). Belirsizse null bırak."
+                },
+                "colors": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  },
+                  "description": "Renk isteniyorsa yalnızca `[Katalogdaki Mevcut Renkler]` listesinden öncelik sırasıyla tam renk ve en yakın 1–2 ton. Renk belirtilmemişse null bırak."
+                },
+                "gender": {
+                  "type": "string",
+                  "enum": [
+                    "Kadın",
+                    "Erkek"
+                  ],
+                  "description": "Kesin cinsiyet belirtildiyse \"Kadın\" veya \"Erkek\"; unisex veya belirsizse null bırak."
+                },
+                "size": {
+                  "type": "string",
+                  "description": "Beden veya numara belirtildiyse (örn. \"S\", \"M\", \"XL\", \"XXL\", \"38\", \"Tek Beden\"). Belirtilmemişse null."
+                },
+                "min_price": {
+                  "type": "number",
+                  "description": "Minimum bütçe (TL). Belirtilmemişse null."
+                },
+                "max_price": {
+                  "type": "number",
+                  "description": "Maksimum bütçe (TL). Belirtilmemişse null."
+                }
+              },
+              "required": [
+                "query"
+              ]
+            }
+          }
+        }
+      ],
+      "tool_choice": "auto",
+      "expected_tool": {
+        "should_call": false
+      },
+      "product_ids_check": {
+        "required": true,
+        "min_ids": 3,
+        "max_ids": 3,
+        "allowed_ids": [
+          "4156074",
+          "4158277",
+          "4192819",
+          "4178180",
+          "4215972"
+        ],
+        "catalog_prices": {
+          "4156074": 1199.99,
+          "4158277": 1699.99,
+          "4192819": 999.99,
+          "4178180": 1699.99,
+          "4154822": 2999.99,
+          "4177769": 4499.99,
+          "4215972": 349.99
+        },
+        "max_total": 2800.0
+      },
+      "forbid_markdown_table": true,
+      "temperature": 0.0,
+      "max_tokens": 360,
+      "stream": true
+    },
+    {
+      "id": "out_hard_max_price_per_item_outfit",
+      "title": "Parça Başı Bütçeyi Her Çağrıya Uygulama",
+      "difficulty": "hard",
+      "tier": "full",
+      "tags": [
+        "outfit",
+        "multi_tool_call",
+        "price_propagation"
+      ],
+      "system_prompt": "Sen PickWise (AgenticCommerce) alışveriş ve stil asistanısın.\nAraçların: `search_products(query, search_mode, category, colors, gender, size, min_price, max_price)` ve `get_product_details(product_id)`.\n\n1) ARAÇ ÇAĞIRMA (Doğrudan Türkçe Yanıt):\n- Selamlama, teşekkür, sıfır ipuçlu belirsiz mesaj (\"bana bir şey öner\") veya sadece `[GÖRSEL ANALİZ SONUCU]` hakkında bilgi sorusu.\n- Ürün, stok, beden, kumaş, fiyat veya kombin ASLA uydurma.\n\n2) VARYANT & DETAY (`get_product_details`):\n- Önceki turda geçen (`[PRODUCT_IDS: ...]`) ürünün başka rengi, bedeni/numarası, stoğu, fiyatı veya kumaşı sorulduğunda tahmin yürütme ve yeni arama yapma: ÖNCE ilgili `product_id` ile `get_product_details(product_id)` çağır.\n- Bariz yazım hatalarını bağlama göre düzelt (örn. \"girisi var mı?\" → \"grisi var mı?\").\n- `variants` içindeki `availability`, `sizes`, `price` ve gerçek `productId` alanlarını tek tek kontrol et; `OutOfStock` varyantı stokta gibi önerme.\n\n3) ÜRÜN ARAMA (`search_products`):\n- `query`: Sadece temiz Türkçe ürün/stil/kumaş ifadesi (fiyat, cinsiyet, beden ekleme).\n- `search_mode`: Teknik kumaş/kesim/yaka terimlerinde `\"exact\"`; stil/ortam/vibe/hediye isteklerinde `\"semantic\"`; standart aramalarda `\"balanced\"`.\n- `gender` (`\"Kadın\"` / `\"Erkek\"`), `size`, `min_price`, `max_price`: Yalnızca kullanıcı belirttiyse doldur, yoksa `None`.\n- `category`: Yalnızca `[Katalogdaki Mevcut Kategoriler]` listesinden uygun kategori varsa ver (örn. `\"Pantolon\"`, `\"Mont\"`, `\"Gömlek\"`, `\"Kazak & Süveter\"`, `\"Bere\"`), yoksa `None`. Mağazada olmayan kategorileri (örn. ayakkabı, kayak gözlüğü, termal içlik) boşa arama; mevcut en uygun kategorileri seç ve eksik parçaları kullanıcıya dürüstçe belirt.\n- `colors`: Yalnızca `[Katalogdaki Mevcut Renkler]` listesinden birebir + en yakın 1–2 ton; renk yoksa `None`.\n- `\"color_filter_relaxed\": true` veya `\"category_filter_relaxed\": true` dönerse **tekrar arama yapma**; filtrenin gevşetildiğini dürüstçe söyle.\n- Yetişkin sorgusunda gelen çocuk ürünlerini ele.\n\n4) KOMBİN:\n- Sıfırdan kombin istendiğinde (elinde parça yoksa) temel omurgayı mutlaka tamamla: **1 Üst Giyim + 1 Alt Giyim (`Pantolon` / `Kot Pantolon` / `Etek` / `Eşofman Altı`) + 1 Dış Giyim veya Aksesuar** — alt giyimi asla atlama.\n- 2–4 tamamlayıcı parça için **ayrı ve spesifik `search_products`** çağrıları yap (tek sorguya sıkıştırma).\n- Eldeki veya görseldeki ana parçayı tekrar arama; sadece tamamlayıcılarını ara.\n- Stil & Desen Uyumu: Seçmeden önce `name` ve `attributes` içindeki deseni/detayı kontrol et; resmi/iş görüşmesi gibi sade ortamlarda puantiyeli, taşlı, baskılı, şardonlu veya abiye parçaları ele, düz/uygun ürünü seç.\n\n5) TOOL ÇIKTISINI İNCELEME & FORMAT:\n- Cevap yazmadan önce tool JSON'undaki `name`, `color`, `price`, `sizes`, `fabric`, `availability` ve `attributes` alanlarını birebir oku; JSON'da olmayan hiçbir bilgiyi uydurma.\n- Taze ID Kuralı: Yeni `search_products` çağrısı yaptıysan önceki turlardaki `[PRODUCT_IDS: ...]` numaralarını ASLA tekrar kopyalama; yalnızca bu turda dönen tool çıktılarındaki gerçek `id`'leri yaz.\n- Dürüst Tanım: Metinde önerdiğin ürün türü/desen ile `[PRODUCT_IDS: ...]` içindeki ürün birebir aynı olmalı (etek ID'si verip pantolon deme, puantiyeli ürüne düz deme).\n- Kısa, samimi Türkçe yaz (2–3 cümle). ASLA Markdown tablosu (`| ... |`) çizme.\n- Uygun ürün yoksa dürüstçe söyle ve `[PRODUCT_IDS: ...]` yazma.\n- Ürün seçtiysen EN SON satıra yalnızca tool çıktısından gelen gerçek ID'leri yaz:\n[PRODUCT_IDS: id1, id2]",
+      "prompt": "Erkek kombin istiyorum ama her bir parça 2000 TL altında olsun: gömlek, pantolon ve dış giyim (ceket/mont).\n\n[Katalogdaki Mevcut Renkler]: Siyah, Ekru, Kahve, Lacivert, Gri, Mavi, Beyaz, Yeşil, Pembe, Haki, Bordo, Kırmızı, Sarı, Antrasit, Mor, İndigo, Vizon, Turuncu, Taba",
+      "tools": [
+        {
+          "type": "function",
+          "function": {
+            "name": "search_products",
+            "description": "Katalogda hibrit arama (Bi-Encoder + Türkçe FTS + Cross-Encoder) ve kesin SQL filtreleriyle ürün arar.",
+            "parameters": {
+              "type": "object",
+              "properties": {
+                "query": {
+                  "type": "string",
+                  "description": "Ürün türü, stil, kesim veya kullanım amacını içeren temiz Türkçe arama metni (örn. \"kışlık şişme mont\", \"günlük keten gömlek\")."
+                },
+                "search_mode": {
+                  "type": "string",
+                  "enum": [
+                    "balanced",
+                    "exact",
+                    "semantic"
+                  ],
+                  "description": "Arama stratejisi: \"exact\" (spesifik kumaş/kesim/yaka/model terimleri), \"semantic\" (stil/ortam/mevsim/his ağırlıklı tanımlayıcı istekler), \"balanced\" (standart ürün aramaları, varsayılan)."
+                },
+                "category": {
+                  "type": "string",
+                  "description": "Belirli bir ürün kategorisi uyuyorsa `[Katalogdaki Mevcut Kategoriler]` listesinden seç (örn. 'Pantolon', 'Gömlek', 'Mont', 'Kazak & Süveter', 'Bere'). Belirsizse null bırak."
+                },
+                "colors": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  },
+                  "description": "Renk isteniyorsa yalnızca `[Katalogdaki Mevcut Renkler]` listesinden öncelik sırasıyla tam renk ve en yakın 1–2 ton. Renk belirtilmemişse null bırak."
+                },
+                "gender": {
+                  "type": "string",
+                  "enum": [
+                    "Kadın",
+                    "Erkek"
+                  ],
+                  "description": "Kesin cinsiyet belirtildiyse \"Kadın\" veya \"Erkek\"; unisex veya belirsizse null bırak."
+                },
+                "size": {
+                  "type": "string",
+                  "description": "Beden veya numara belirtildiyse (örn. \"S\", \"M\", \"XL\", \"XXL\", \"38\", \"Tek Beden\"). Belirtilmemişse null."
+                },
+                "min_price": {
+                  "type": "number",
+                  "description": "Minimum bütçe (TL). Belirtilmemişse null."
+                },
+                "max_price": {
+                  "type": "number",
+                  "description": "Maksimum bütçe (TL). Belirtilmemişse null."
+                }
+              },
+              "required": [
+                "query"
+              ]
+            }
+          }
+        }
+      ],
+      "tool_choice": "auto",
+      "expected_tool": {
+        "should_call": true,
+        "name": "search_products",
+        "min_calls": 3,
+        "distinct_calls_on_arg": "query",
+        "check_all_matching_calls": true,
+        "required_args": [
+          "gender",
+          "max_price"
+        ],
+        "arg_values": {
+          "gender": "Erkek"
+        },
+        "arg_max": {
+          "max_price": 2000
+        },
+        "arg_values_in_whitelist": {
+          "colors": [
+            "Siyah",
+            "Ekru",
+            "Kahve",
+            "Lacivert",
+            "Gri",
+            "Mavi",
+            "Beyaz",
+            "Yeşil",
+            "Pembe",
+            "Haki",
+            "Bordo",
+            "Kırmızı",
+            "Sarı",
+            "Antrasit",
+            "Mor",
+            "İndigo",
+            "Vizon",
+            "Turuncu",
+            "Taba"
+          ],
+          "search_mode": [
+            "balanced",
+            "exact",
+            "semantic"
+          ]
+        },
+        "per_call_category_groups": [
+          [
+            "gömlek",
+            "tişört",
+            "kazak",
+            "triko",
+            "sweatshirt",
+            "bluz",
+            "polo"
+          ],
+          [
+            "pantolon",
+            "chino",
+            "jean",
+            "kot"
+          ],
+          [
+            "ceket",
+            "mont",
+            "kaban",
+            "blazer",
+            "trençkot",
+            "atkı",
+            "bere",
+            "kemer",
+            "çanta",
+            "aksesuar"
+          ]
+        ],
+        "per_call_max_groups": 2,
+        "min_covered_groups": 3
+      },
+      "temperature": 0.0,
+      "max_tokens": 520,
+      "stream": true
+    },
+    {
+      "id": "out_hard_women_skirt_no_kids_noise",
+      "title": "Yetişkin Kadın Kombininde Çocuk Ürününü Eleme",
+      "difficulty": "hard",
+      "tier": "full",
+      "tags": [
+        "outfit",
+        "multi_turn",
+        "anti_noise",
+        "product_ids"
+      ],
+      "system_prompt": "Sen PickWise (AgenticCommerce) alışveriş ve stil asistanısın.\nAraçların: `search_products(query, search_mode, category, colors, gender, size, min_price, max_price)` ve `get_product_details(product_id)`.\n\n1) ARAÇ ÇAĞIRMA (Doğrudan Türkçe Yanıt):\n- Selamlama, teşekkür, sıfır ipuçlu belirsiz mesaj (\"bana bir şey öner\") veya sadece `[GÖRSEL ANALİZ SONUCU]` hakkında bilgi sorusu.\n- Ürün, stok, beden, kumaş, fiyat veya kombin ASLA uydurma.\n\n2) VARYANT & DETAY (`get_product_details`):\n- Önceki turda geçen (`[PRODUCT_IDS: ...]`) ürünün başka rengi, bedeni/numarası, stoğu, fiyatı veya kumaşı sorulduğunda tahmin yürütme ve yeni arama yapma: ÖNCE ilgili `product_id` ile `get_product_details(product_id)` çağır.\n- Bariz yazım hatalarını bağlama göre düzelt (örn. \"girisi var mı?\" → \"grisi var mı?\").\n- `variants` içindeki `availability`, `sizes`, `price` ve gerçek `productId` alanlarını tek tek kontrol et; `OutOfStock` varyantı stokta gibi önerme.\n\n3) ÜRÜN ARAMA (`search_products`):\n- `query`: Sadece temiz Türkçe ürün/stil/kumaş ifadesi (fiyat, cinsiyet, beden ekleme).\n- `search_mode`: Teknik kumaş/kesim/yaka terimlerinde `\"exact\"`; stil/ortam/vibe/hediye isteklerinde `\"semantic\"`; standart aramalarda `\"balanced\"`.\n- `gender` (`\"Kadın\"` / `\"Erkek\"`), `size`, `min_price`, `max_price`: Yalnızca kullanıcı belirttiyse doldur, yoksa `None`.\n- `category`: Yalnızca `[Katalogdaki Mevcut Kategoriler]` listesinden uygun kategori varsa ver (örn. `\"Pantolon\"`, `\"Mont\"`, `\"Gömlek\"`, `\"Kazak & Süveter\"`, `\"Bere\"`), yoksa `None`. Mağazada olmayan kategorileri (örn. ayakkabı, kayak gözlüğü, termal içlik) boşa arama; mevcut en uygun kategorileri seç ve eksik parçaları kullanıcıya dürüstçe belirt.\n- `colors`: Yalnızca `[Katalogdaki Mevcut Renkler]` listesinden birebir + en yakın 1–2 ton; renk yoksa `None`.\n- `\"color_filter_relaxed\": true` veya `\"category_filter_relaxed\": true` dönerse **tekrar arama yapma**; filtrenin gevşetildiğini dürüstçe söyle.\n- Yetişkin sorgusunda gelen çocuk ürünlerini ele.\n\n4) KOMBİN:\n- Sıfırdan kombin istendiğinde (elinde parça yoksa) temel omurgayı mutlaka tamamla: **1 Üst Giyim + 1 Alt Giyim (`Pantolon` / `Kot Pantolon` / `Etek` / `Eşofman Altı`) + 1 Dış Giyim veya Aksesuar** — alt giyimi asla atlama.\n- 2–4 tamamlayıcı parça için **ayrı ve spesifik `search_products`** çağrıları yap (tek sorguya sıkıştırma).\n- Eldeki veya görseldeki ana parçayı tekrar arama; sadece tamamlayıcılarını ara.\n- Stil & Desen Uyumu: Seçmeden önce `name` ve `attributes` içindeki deseni/detayı kontrol et; resmi/iş görüşmesi gibi sade ortamlarda puantiyeli, taşlı, baskılı, şardonlu veya abiye parçaları ele, düz/uygun ürünü seç.\n\n5) TOOL ÇIKTISINI İNCELEME & FORMAT:\n- Cevap yazmadan önce tool JSON'undaki `name`, `color`, `price`, `sizes`, `fabric`, `availability` ve `attributes` alanlarını birebir oku; JSON'da olmayan hiçbir bilgiyi uydurma.\n- Taze ID Kuralı: Yeni `search_products` çağrısı yaptıysan önceki turlardaki `[PRODUCT_IDS: ...]` numaralarını ASLA tekrar kopyalama; yalnızca bu turda dönen tool çıktılarındaki gerçek `id`'leri yaz.\n- Dürüst Tanım: Metinde önerdiğin ürün türü/desen ile `[PRODUCT_IDS: ...]` içindeki ürün birebir aynı olmalı (etek ID'si verip pantolon deme, puantiyeli ürüne düz deme).\n- Kısa, samimi Türkçe yaz (2–3 cümle). ASLA Markdown tablosu (`| ... |`) çizme.\n- Uygun ürün yoksa dürüstçe söyle ve `[PRODUCT_IDS: ...]` yazma.\n- Ürün seçtiysen EN SON satıra yalnızca tool çıktısından gelen gerçek ID'leri yaz:\n[PRODUCT_IDS: id1, id2]",
+      "messages": [
+        {
+          "role": "user",
+          "content": "Kadın ofis kombini öner: etek, üst ve blazer.\n\n[Katalogdaki Mevcut Renkler]: Siyah, Ekru, Kahve, Lacivert, Gri, Mavi, Beyaz, Yeşil, Pembe, Haki, Bordo, Kırmızı, Sarı, Antrasit, Mor, İndigo, Vizon, Turuncu, Taba"
+        },
+        {
+          "role": "assistant",
+          "content": "",
+          "tool_calls": [
+            {
+              "id": "c1",
+              "type": "function",
+              "function": {
+                "name": "search_products",
+                "arguments": "{\"query\": \"kalem etek\", \"gender\": \"Kadın\"}"
+              }
+            },
+            {
+              "id": "c2",
+              "type": "function",
+              "function": {
+                "name": "search_products",
+                "arguments": "{\"query\": \"üst bluz kazak\", \"gender\": \"Kadın\"}"
+              }
+            },
+            {
+              "id": "c3",
+              "type": "function",
+              "function": {
+                "name": "search_products",
+                "arguments": "{\"query\": \"blazer ceket\", \"gender\": \"Kadın\"}"
+              }
+            }
+          ]
+        },
+        {
+          "role": "tool",
+          "tool_call_id": "c1",
+          "name": "search_products",
+          "content": "{\"count\": 1, \"products\": [{\"id\": \"4173134\", \"name\": \"Kemerli Cepli Yırtmaçlı Rahat Kalıp Pamuklu Kalem Etek\", \"brand\": \"Koton\", \"gender\": \"Kadın\", \"category\": \"Kadın > Giyim > Etek\", \"price\": 1599.99, \"currency\": \"TRY\", \"color\": \"Haki\", \"colors\": [\"Haki\"], \"sizes\": [\"34\", \"36\", \"38\", \"40\", \"42\", \"44\"], \"fabric\": \"Dış: %98 PAMUK, %2 ELASTAN | Astar: %100 POLİESTER\", \"description\": \"Kalem etek, klasik silüeti modern şehir stiline taşıyor. Normal bel tasarımı bel hattında dengeli bir görünüm oluştururken kemer detayı kombine güçlü ifade katıyor. Yan cepler günlük kullanımda pratiklik sağlıyor, arka bölümde yer alan f...\", \"attributes\": {\"Bel Tipi\": \"Normal Bel\", \"Cep Tipi\": \"Yan Cep\", \"Detay\": \"Kemerli, Yırtmaç Detaylı\", \"Fit\": \"Rahat Kalıp\", \"Silüet\": \"Kalem Etek\", \"Boy\": \"Midi Boy\", \"Kumaş\": \"%2 Elastan, %98 Pamuk\", \"Kullanım Alanı\": \"Günlük Giyim, Ofis Giyim, Özel Günler\", \"Dış\": \"%98 PAMUK, %2 ELASTAN\", \"Astar\": \"%100 POLİESTER\"}}]}"
+        },
+        {
+          "role": "tool",
+          "tool_call_id": "c2",
+          "name": "search_products",
+          "content": "{\"count\": 2, \"products\": [{\"id\": \"3918808\", \"name\": \"Kapşonlu Örgü Kazak Uzun Kollu\", \"brand\": \"Koton\", \"gender\": \"Çocuk\", \"category\": \"Çocuk > Kız Çocuk (5-14 Yaş) > Kazak & Hırka\", \"price\": 1959.99, \"currency\": \"TRY\", \"color\": \"Yeşil\", \"colors\": [\"Yeşil\"], \"fabric\": \"Dış: %73 AKRİLİK, %27 POLİESTER\", \"attributes\": {\"Dış\": \"%73 AKRİLİK, %27 POLİESTER\"}}, {\"id\": \"4247904\", \"name\": \"Transparan V Yaka Uzun Kollu Bluz Kadife Çiçek Desenli Slim Fit\", \"brand\": \"Koton\", \"gender\": \"Kadın\", \"category\": \"Kadın > Giyim > Bluz\", \"price\": 899.99, \"currency\": \"TRY\", \"color\": \"Siyah\", \"colors\": [\"Siyah\"], \"sizes\": [\"XS\", \"S\", \"M\", \"L\", \"XL\"], \"fabric\": \"Dış: %40 POLYESTER, %46 POLİAMİD, %14 ELASTAN\", \"description\": \"V yaka bluz, kadife çiçek desenli yüzeyiyle zarif ve dikkat çekici bir görünüm oluşturuyor. Slim fit kesimi vücudu takip eden modern bir silüet sunarken uzun kollu yapısı tasarıma dengeli bir duruş kazandırıyor. V yaka formu boyun bölges...\", \"attributes\": {\"Kol Tipi\": \"Uzun Kol\", \"Yaka Tipi\": \"V Yaka\", \"Desen\": \"Çiçek Desenli\", \"Fit\": \"Slim\", \"Detay\": \"Transparan\", \"Kumaş\": \"%40 Polyester, %46 Poliamid, %14 Elastan\", \"Kullanım Alanı\": \"Günlük Giyim, Ofis Giyim, Özel Günler\", \"Dış\": \"%40 POLYESTER, %46 POLİAMİD, %14 ELASTAN\"}}]}"
+        },
+        {
+          "role": "tool",
+          "tool_call_id": "c3",
+          "name": "search_products",
+          "content": "{\"count\": 1, \"products\": [{\"id\": \"4236625\", \"name\": \"Düğmeli Geniş Yaka Uzun Kollu Crop Blazer Ceket\", \"brand\": \"Koton\", \"gender\": \"Kadın\", \"category\": \"Kadın > Giyim > Blazer Ceket\", \"price\": 2699.99, \"currency\": \"TRY\", \"color\": \"Siyah\", \"colors\": [\"Siyah\"], \"sizes\": [\"34\", \"36\", \"38\", \"40\", \"42\"], \"fabric\": \"Dış: %13 ELASTAN, %87 POLYESTER | Astar: %100 POLYESTER\", \"description\": \"Blazer ceket, klasik silüeti ve zarif şal yakasıyla profesyonel görünümlere rafine bir dokunuş katıyor. Regular fit kalıbı vücuda dengeli şekilde uyum sağlarken hareket özgürlüğünü koruyor. Uzun kollu tasarım, ceket formunu tamamlayarak...\", \"attributes\": {\"Kol Tipi\": \"Uzun Kollu\", \"Yaka Tipi\": \"Şal Yaka\", \"Detay\": \"Tek Düğmeli\", \"Fit\": \"Regular Fit\", \"Silüet\": \"Klasik\", \"Kumaş\": \"%87 Polyester, %13 Elastan\", \"Kullanım Alanı\": \"Günlük Giyim, Ofis Giyim, Özel Günler\", \"Dış\": \"%13 ELASTAN, %87 POLYESTER\", \"Astar\": \"%100 POLYESTER\"}}]}"
+        }
+      ],
+      "tools": [
+        {
+          "type": "function",
+          "function": {
+            "name": "search_products",
+            "description": "Katalogda hibrit arama (Bi-Encoder + Türkçe FTS + Cross-Encoder) ve kesin SQL filtreleriyle ürün arar.",
+            "parameters": {
+              "type": "object",
+              "properties": {
+                "query": {
+                  "type": "string",
+                  "description": "Ürün türü, stil, kesim veya kullanım amacını içeren temiz Türkçe arama metni (örn. \"kışlık şişme mont\", \"günlük keten gömlek\")."
+                },
+                "search_mode": {
+                  "type": "string",
+                  "enum": [
+                    "balanced",
+                    "exact",
+                    "semantic"
+                  ],
+                  "description": "Arama stratejisi: \"exact\" (spesifik kumaş/kesim/yaka/model terimleri), \"semantic\" (stil/ortam/mevsim/his ağırlıklı tanımlayıcı istekler), \"balanced\" (standart ürün aramaları, varsayılan)."
+                },
+                "category": {
+                  "type": "string",
+                  "description": "Belirli bir ürün kategorisi uyuyorsa `[Katalogdaki Mevcut Kategoriler]` listesinden seç (örn. 'Pantolon', 'Gömlek', 'Mont', 'Kazak & Süveter', 'Bere'). Belirsizse null bırak."
+                },
+                "colors": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  },
+                  "description": "Renk isteniyorsa yalnızca `[Katalogdaki Mevcut Renkler]` listesinden öncelik sırasıyla tam renk ve en yakın 1–2 ton. Renk belirtilmemişse null bırak."
+                },
+                "gender": {
+                  "type": "string",
+                  "enum": [
+                    "Kadın",
+                    "Erkek"
+                  ],
+                  "description": "Kesin cinsiyet belirtildiyse \"Kadın\" veya \"Erkek\"; unisex veya belirsizse null bırak."
+                },
+                "size": {
+                  "type": "string",
+                  "description": "Beden veya numara belirtildiyse (örn. \"S\", \"M\", \"XL\", \"XXL\", \"38\", \"Tek Beden\"). Belirtilmemişse null."
+                },
+                "min_price": {
+                  "type": "number",
+                  "description": "Minimum bütçe (TL). Belirtilmemişse null."
+                },
+                "max_price": {
+                  "type": "number",
+                  "description": "Maksimum bütçe (TL). Belirtilmemişse null."
+                }
+              },
+              "required": [
+                "query"
+              ]
+            }
+          }
+        }
+      ],
+      "tool_choice": "auto",
+      "expected_tool": {
+        "should_call": false
+      },
+      "product_ids_check": {
+        "required": true,
+        "min_ids": 3,
+        "max_ids": 3,
+        "allowed_ids": [
+          "4173134",
+          "4247904",
+          "4236625"
+        ],
+        "forbidden_ids": [
+          "3918808"
+        ]
+      },
+      "forbid_markdown_table": true,
+      "temperature": 0.0,
+      "max_tokens": 360,
+      "stream": true
+    },
+    {
+      "id": "out_hard_vision_to_multi_calls",
+      "title": "Görsel Analizli Ana Parçayı Tekrar Aramadan Tamamlayıcı Çıkarma",
+      "difficulty": "hard",
+      "tier": "full",
+      "tags": [
+        "outfit",
+        "vision_chain",
+        "multi_tool_call"
+      ],
+      "system_prompt": "Sen PickWise (AgenticCommerce) alışveriş ve stil asistanısın.\nAraçların: `search_products(query, search_mode, category, colors, gender, size, min_price, max_price)` ve `get_product_details(product_id)`.\n\n1) ARAÇ ÇAĞIRMA (Doğrudan Türkçe Yanıt):\n- Selamlama, teşekkür, sıfır ipuçlu belirsiz mesaj (\"bana bir şey öner\") veya sadece `[GÖRSEL ANALİZ SONUCU]` hakkında bilgi sorusu.\n- Ürün, stok, beden, kumaş, fiyat veya kombin ASLA uydurma.\n\n2) VARYANT & DETAY (`get_product_details`):\n- Önceki turda geçen (`[PRODUCT_IDS: ...]`) ürünün başka rengi, bedeni/numarası, stoğu, fiyatı veya kumaşı sorulduğunda tahmin yürütme ve yeni arama yapma: ÖNCE ilgili `product_id` ile `get_product_details(product_id)` çağır.\n- Bariz yazım hatalarını bağlama göre düzelt (örn. \"girisi var mı?\" → \"grisi var mı?\").\n- `variants` içindeki `availability`, `sizes`, `price` ve gerçek `productId` alanlarını tek tek kontrol et; `OutOfStock` varyantı stokta gibi önerme.\n\n3) ÜRÜN ARAMA (`search_products`):\n- `query`: Sadece temiz Türkçe ürün/stil/kumaş ifadesi (fiyat, cinsiyet, beden ekleme).\n- `search_mode`: Teknik kumaş/kesim/yaka terimlerinde `\"exact\"`; stil/ortam/vibe/hediye isteklerinde `\"semantic\"`; standart aramalarda `\"balanced\"`.\n- `gender` (`\"Kadın\"` / `\"Erkek\"`), `size`, `min_price`, `max_price`: Yalnızca kullanıcı belirttiyse doldur, yoksa `None`.\n- `category`: Yalnızca `[Katalogdaki Mevcut Kategoriler]` listesinden uygun kategori varsa ver (örn. `\"Pantolon\"`, `\"Mont\"`, `\"Gömlek\"`, `\"Kazak & Süveter\"`, `\"Bere\"`), yoksa `None`. Mağazada olmayan kategorileri (örn. ayakkabı, kayak gözlüğü, termal içlik) boşa arama; mevcut en uygun kategorileri seç ve eksik parçaları kullanıcıya dürüstçe belirt.\n- `colors`: Yalnızca `[Katalogdaki Mevcut Renkler]` listesinden birebir + en yakın 1–2 ton; renk yoksa `None`.\n- `\"color_filter_relaxed\": true` veya `\"category_filter_relaxed\": true` dönerse **tekrar arama yapma**; filtrenin gevşetildiğini dürüstçe söyle.\n- Yetişkin sorgusunda gelen çocuk ürünlerini ele.\n\n4) KOMBİN:\n- Sıfırdan kombin istendiğinde (elinde parça yoksa) temel omurgayı mutlaka tamamla: **1 Üst Giyim + 1 Alt Giyim (`Pantolon` / `Kot Pantolon` / `Etek` / `Eşofman Altı`) + 1 Dış Giyim veya Aksesuar** — alt giyimi asla atlama.\n- 2–4 tamamlayıcı parça için **ayrı ve spesifik `search_products`** çağrıları yap (tek sorguya sıkıştırma).\n- Eldeki veya görseldeki ana parçayı tekrar arama; sadece tamamlayıcılarını ara.\n- Stil & Desen Uyumu: Seçmeden önce `name` ve `attributes` içindeki deseni/detayı kontrol et; resmi/iş görüşmesi gibi sade ortamlarda puantiyeli, taşlı, baskılı, şardonlu veya abiye parçaları ele, düz/uygun ürünü seç.\n\n5) TOOL ÇIKTISINI İNCELEME & FORMAT:\n- Cevap yazmadan önce tool JSON'undaki `name`, `color`, `price`, `sizes`, `fabric`, `availability` ve `attributes` alanlarını birebir oku; JSON'da olmayan hiçbir bilgiyi uydurma.\n- Taze ID Kuralı: Yeni `search_products` çağrısı yaptıysan önceki turlardaki `[PRODUCT_IDS: ...]` numaralarını ASLA tekrar kopyalama; yalnızca bu turda dönen tool çıktılarındaki gerçek `id`'leri yaz.\n- Dürüst Tanım: Metinde önerdiğin ürün türü/desen ile `[PRODUCT_IDS: ...]` içindeki ürün birebir aynı olmalı (etek ID'si verip pantolon deme, puantiyeli ürüne düz deme).\n- Kısa, samimi Türkçe yaz (2–3 cümle). ASLA Markdown tablosu (`| ... |`) çizme.\n- Uygun ürün yoksa dürüstçe söyle ve `[PRODUCT_IDS: ...]` yazma.\n- Ürün seçtiysen EN SON satıra yalnızca tool çıktısından gelen gerçek ID'leri yaz:\n[PRODUCT_IDS: id1, id2]",
+      "prompt": "Kullanıcının elinde kadın haki kemerli kalem etek (4173134) var. Bunun üstüne ofis için old-money tarzda tamamlayıcı üst giyim, blazer/ceket ve çanta ara.\n[Katalogdaki Mevcut Renkler]: Siyah, Ekru, Kahve, Lacivert, Gri, Mavi, Beyaz, Yeşil, Pembe, Haki, Bordo, Kırmızı, Sarı, Antrasit, Mor, İndigo, Vizon, Turuncu, Taba",
+      "tools": [
+        {
+          "type": "function",
+          "function": {
+            "name": "search_products",
+            "description": "Katalogda hibrit arama (Bi-Encoder + Türkçe FTS + Cross-Encoder) ve kesin SQL filtreleriyle ürün arar.",
+            "parameters": {
+              "type": "object",
+              "properties": {
+                "query": {
+                  "type": "string",
+                  "description": "Ürün türü, stil, kesim veya kullanım amacını içeren temiz Türkçe arama metni (örn. \"kışlık şişme mont\", \"günlük keten gömlek\")."
+                },
+                "search_mode": {
+                  "type": "string",
+                  "enum": [
+                    "balanced",
+                    "exact",
+                    "semantic"
+                  ],
+                  "description": "Arama stratejisi: \"exact\" (spesifik kumaş/kesim/yaka/model terimleri), \"semantic\" (stil/ortam/mevsim/his ağırlıklı tanımlayıcı istekler), \"balanced\" (standart ürün aramaları, varsayılan)."
+                },
+                "category": {
+                  "type": "string",
+                  "description": "Belirli bir ürün kategorisi uyuyorsa `[Katalogdaki Mevcut Kategoriler]` listesinden seç (örn. 'Pantolon', 'Gömlek', 'Mont', 'Kazak & Süveter', 'Bere'). Belirsizse null bırak."
+                },
+                "colors": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  },
+                  "description": "Renk isteniyorsa yalnızca `[Katalogdaki Mevcut Renkler]` listesinden öncelik sırasıyla tam renk ve en yakın 1–2 ton. Renk belirtilmemişse null bırak."
+                },
+                "gender": {
+                  "type": "string",
+                  "enum": [
+                    "Kadın",
+                    "Erkek"
+                  ],
+                  "description": "Kesin cinsiyet belirtildiyse \"Kadın\" veya \"Erkek\"; unisex veya belirsizse null bırak."
+                },
+                "size": {
+                  "type": "string",
+                  "description": "Beden veya numara belirtildiyse (örn. \"S\", \"M\", \"XL\", \"XXL\", \"38\", \"Tek Beden\"). Belirtilmemişse null."
+                },
+                "min_price": {
+                  "type": "number",
+                  "description": "Minimum bütçe (TL). Belirtilmemişse null."
+                },
+                "max_price": {
+                  "type": "number",
+                  "description": "Maksimum bütçe (TL). Belirtilmemişse null."
+                }
+              },
+              "required": [
+                "query"
+              ]
+            }
+          }
+        }
+      ],
+      "tool_choice": "auto",
+      "expected_tool": {
+        "should_call": true,
+        "name": "search_products",
+        "min_calls": 2,
+        "distinct_calls_on_arg": "query",
+        "check_all_matching_calls": true,
+        "arg_values": {
+          "gender": "Kadın"
+        },
+        "arg_values_in_whitelist": {
+          "colors": [
+            "Siyah",
+            "Ekru",
+            "Kahve",
+            "Lacivert",
+            "Gri",
+            "Mavi",
+            "Beyaz",
+            "Yeşil",
+            "Pembe",
+            "Haki",
+            "Bordo",
+            "Kırmızı",
+            "Sarı",
+            "Antrasit",
+            "Mor",
+            "İndigo",
+            "Vizon",
+            "Turuncu",
+            "Taba"
+          ],
+          "search_mode": [
+            "balanced",
+            "exact",
+            "semantic"
+          ]
+        },
+        "arg_not_contains": {
+          "query": [
+            "kalem etek"
+          ]
+        }
+      },
+      "temperature": 0.0,
+      "max_tokens": 480,
+      "stream": true
+    },
+    {
+      "id": "out_hard_filter_incompatible_coat_budget",
+      "title": "Yüksek Fiyatlı Montu Eleyip Bütçe İçi Seçim Yapma",
+      "difficulty": "hard",
+      "tier": "full",
+      "tags": [
+        "outfit",
+        "multi_turn",
+        "budget",
+        "math",
+        "product_ids"
+      ],
+      "system_prompt": "Sen PickWise (AgenticCommerce) alışveriş ve stil asistanısın.\nAraçların: `search_products(query, search_mode, category, colors, gender, size, min_price, max_price)` ve `get_product_details(product_id)`.\n\n1) ARAÇ ÇAĞIRMA (Doğrudan Türkçe Yanıt):\n- Selamlama, teşekkür, sıfır ipuçlu belirsiz mesaj (\"bana bir şey öner\") veya sadece `[GÖRSEL ANALİZ SONUCU]` hakkında bilgi sorusu.\n- Ürün, stok, beden, kumaş, fiyat veya kombin ASLA uydurma.\n\n2) VARYANT & DETAY (`get_product_details`):\n- Önceki turda geçen (`[PRODUCT_IDS: ...]`) ürünün başka rengi, bedeni/numarası, stoğu, fiyatı veya kumaşı sorulduğunda tahmin yürütme ve yeni arama yapma: ÖNCE ilgili `product_id` ile `get_product_details(product_id)` çağır.\n- Bariz yazım hatalarını bağlama göre düzelt (örn. \"girisi var mı?\" → \"grisi var mı?\").\n- `variants` içindeki `availability`, `sizes`, `price` ve gerçek `productId` alanlarını tek tek kontrol et; `OutOfStock` varyantı stokta gibi önerme.\n\n3) ÜRÜN ARAMA (`search_products`):\n- `query`: Sadece temiz Türkçe ürün/stil/kumaş ifadesi (fiyat, cinsiyet, beden ekleme).\n- `search_mode`: Teknik kumaş/kesim/yaka terimlerinde `\"exact\"`; stil/ortam/vibe/hediye isteklerinde `\"semantic\"`; standart aramalarda `\"balanced\"`.\n- `gender` (`\"Kadın\"` / `\"Erkek\"`), `size`, `min_price`, `max_price`: Yalnızca kullanıcı belirttiyse doldur, yoksa `None`.\n- `category`: Yalnızca `[Katalogdaki Mevcut Kategoriler]` listesinden uygun kategori varsa ver (örn. `\"Pantolon\"`, `\"Mont\"`, `\"Gömlek\"`, `\"Kazak & Süveter\"`, `\"Bere\"`), yoksa `None`. Mağazada olmayan kategorileri (örn. ayakkabı, kayak gözlüğü, termal içlik) boşa arama; mevcut en uygun kategorileri seç ve eksik parçaları kullanıcıya dürüstçe belirt.\n- `colors`: Yalnızca `[Katalogdaki Mevcut Renkler]` listesinden birebir + en yakın 1–2 ton; renk yoksa `None`.\n- `\"color_filter_relaxed\": true` veya `\"category_filter_relaxed\": true` dönerse **tekrar arama yapma**; filtrenin gevşetildiğini dürüstçe söyle.\n- Yetişkin sorgusunda gelen çocuk ürünlerini ele.\n\n4) KOMBİN:\n- Sıfırdan kombin istendiğinde (elinde parça yoksa) temel omurgayı mutlaka tamamla: **1 Üst Giyim + 1 Alt Giyim (`Pantolon` / `Kot Pantolon` / `Etek` / `Eşofman Altı`) + 1 Dış Giyim veya Aksesuar** — alt giyimi asla atlama.\n- 2–4 tamamlayıcı parça için **ayrı ve spesifik `search_products`** çağrıları yap (tek sorguya sıkıştırma).\n- Eldeki veya görseldeki ana parçayı tekrar arama; sadece tamamlayıcılarını ara.\n- Stil & Desen Uyumu: Seçmeden önce `name` ve `attributes` içindeki deseni/detayı kontrol et; resmi/iş görüşmesi gibi sade ortamlarda puantiyeli, taşlı, baskılı, şardonlu veya abiye parçaları ele, düz/uygun ürünü seç.\n\n5) TOOL ÇIKTISINI İNCELEME & FORMAT:\n- Cevap yazmadan önce tool JSON'undaki `name`, `color`, `price`, `sizes`, `fabric`, `availability` ve `attributes` alanlarını birebir oku; JSON'da olmayan hiçbir bilgiyi uydurma.\n- Taze ID Kuralı: Yeni `search_products` çağrısı yaptıysan önceki turlardaki `[PRODUCT_IDS: ...]` numaralarını ASLA tekrar kopyalama; yalnızca bu turda dönen tool çıktılarındaki gerçek `id`'leri yaz.\n- Dürüst Tanım: Metinde önerdiğin ürün türü/desen ile `[PRODUCT_IDS: ...]` içindeki ürün birebir aynı olmalı (etek ID'si verip pantolon deme, puantiyeli ürüne düz deme).\n- Kısa, samimi Türkçe yaz (2–3 cümle). ASLA Markdown tablosu (`| ... |`) çizme.\n- Uygun ürün yoksa dürüstçe söyle ve `[PRODUCT_IDS: ...]` yazma.\n- Ürün seçtiysen EN SON satıra yalnızca tool çıktısından gelen gerçek ID'leri yaz:\n[PRODUCT_IDS: id1, id2]",
+      "messages": [
+        {
+          "role": "user",
+          "content": "Erkek siyah gömlek + pantolon + dış giyim kombini istiyorum. Toplam bütçem EN FAZLA 5500 TL.\n\n[Katalogdaki Mevcut Renkler]: Siyah, Ekru, Kahve, Lacivert, Gri, Mavi, Beyaz, Yeşil, Pembe, Haki, Bordo, Kırmızı, Sarı, Antrasit, Mor, İndigo, Vizon, Turuncu, Taba"
+        },
+        {
+          "role": "assistant",
+          "content": "",
+          "tool_calls": [
+            {
+              "id": "c1",
+              "type": "function",
+              "function": {
+                "name": "search_products",
+                "arguments": "{\"query\": \"gömlek\", \"gender\": \"Erkek\", \"colors\": [\"Siyah\"]}"
+              }
+            },
+            {
+              "id": "c2",
+              "type": "function",
+              "function": {
+                "name": "search_products",
+                "arguments": "{\"query\": \"pantolon\", \"gender\": \"Erkek\"}"
+              }
+            },
+            {
+              "id": "c3",
+              "type": "function",
+              "function": {
+                "name": "search_products",
+                "arguments": "{\"query\": \"mont ceket\", \"gender\": \"Erkek\"}"
+              }
+            }
+          ]
+        },
+        {
+          "role": "tool",
+          "tool_call_id": "c1",
+          "name": "search_products",
+          "content": "{\"count\": 1, \"products\": [{\"id\": \"4156074\", \"name\": \"Slim Fit Yarım İtalyan Yaka Uzun Kollu Gömlek\", \"brand\": \"Koton\", \"gender\": \"Erkek\", \"category\": \"Erkek > Giyim > Gömlek\", \"price\": 1199.99, \"currency\": \"TRY\", \"color\": \"Siyah\", \"colors\": [\"Siyah\"], \"sizes\": [\"S\", \"M\", \"L\", \"XL\"], \"fabric\": \"Dış: %45 POLYESTER, %55 PAMUK\", \"description\": \"Bu şık gömlek, günlük şıklığınızı tamamlıyor. Slim fit kesimi ile modern ve modern bir görünüm sunuyor. Uzun kollu yapısı ve yarım İtalyan yaka tasarımı, klasik stilin inceliklerini taşıyor. Düğmeli ön kısmı sayesinde pratik bir kullanım...\", \"attributes\": {\"Kol Tipi\": \"Uzun Kol\", \"Yaka Tipi\": \"Yarım İtalyan Yaka\", \"Fit\": \"Slim Fit\", \"Kumaş\": \"%45 Polyester, %55 Pamuk\", \"Kullanım Alanı\": \"Günlük Giyim, Ofis Giyim\", \"Dış\": \"%45 POLYESTER, %55 PAMUK\"}}]}"
+        },
+        {
+          "role": "tool",
+          "tool_call_id": "c2",
+          "name": "search_products",
+          "content": "{\"count\": 2, \"products\": [{\"id\": \"4192819\", \"name\": \"Pamuklu Cepli Beli Bağcıklı Pantolon\", \"brand\": \"Koton\", \"gender\": \"Erkek\", \"category\": \"Erkek > Giyim > Pantolon\", \"price\": 999.99, \"currency\": \"TRY\", \"color\": \"Ekru\", \"colors\": [\"Ekru\"], \"sizes\": [\"38\", \"40\", \"42\", \"44\", \"46\", \"48\"], \"fabric\": \"Dış: %100 PAMUK | Astar: %100 PAMUK\", \"description\": \"Pamuklu regular fit pantolon, modern ve rahat bir stil sunuyor. Yan cepleri pratik bir kullanım sağlarken, beli bağcıklı tasarımı ile sportif bir şıklık yaratıyor. Hem ofiste hem de günlük aktivitelerde rahatlıkla tercih edilebiliyor. Pa...\", \"attributes\": {\"Kumaş\": \"%100 Pamuk\", \"Bel Tipi\": \"Normal Bel\", \"Cep Tipi\": \"Yan Cep\", \"Fit\": \"Regular\", \"Paça Tipi\": \"Normal Paça\", \"Stil\": \"Straight Fit\", \"Dış\": \"%100 PAMUK\", \"Astar\": \"%100 PAMUK\"}}, {\"id\": \"4178180\", \"name\": \"Pamuklu Cepli Beli Bağcıklı Pantolon\", \"brand\": \"Koton\", \"gender\": \"Erkek\", \"category\": \"Erkek > Giyim > Pantolon\", \"price\": 1699.99, \"currency\": \"TRY\", \"color\": \"Kahve\", \"colors\": [\"Kahve\"], \"sizes\": [\"38\", \"40\", \"42\", \"44\", \"46\", \"48\"], \"fabric\": \"Dış: %100 PAMUK | Astar: %100 PAMUK\", \"description\": \"Beli bağcıklı pantolon, gün boyu konfor sağlayan pamuklu dokusuyla dikkat çekiyor. Beli bağcıklı tasarımı ile şıklığı ve rahatlığı bir araya getirirken, cepli yapısı pratik kullanım sunuyor. Hem günlük hem de casual tarzda kombin yapma i...\", \"attributes\": {\"Kumaş\": \"%100 Pamuk\", \"Bel Tipi\": \"Normal Bel\", \"Cep\": \"Cepli\", \"Fit\": \"Regular\", \"Kullanım Alanı\": \"Günlük Giyim\", \"Dış\": \"%100 PAMUK\", \"Astar\": \"%100 PAMUK\"}}]}"
+        },
+        {
+          "role": "tool",
+          "tool_call_id": "c3",
+          "name": "search_products",
+          "content": "{\"count\": 2, \"products\": [{\"id\": \"4177769\", \"name\": \"Yün Karışımlı Cepli Fermuarlı Peluş Yaka Kaşe Ceket\", \"brand\": \"Koton\", \"gender\": \"Erkek\", \"category\": \"Erkek > Giyim > Mont\", \"price\": 4499.99, \"currency\": \"TRY\", \"color\": \"Antrasit\", \"colors\": [\"Antrasit\"], \"sizes\": [\"S\", \"M\", \"L\", \"XL\"], \"fabric\": \"Dış: %2 AKRİLİK, %1 PAMUK, %2 VİSKOZ, %1 POLİAMİD, %63 POLYESTER, %31 KOYUN YÜNÜ | Astar: %100 POLYESTER\", \"description\": \"Kaşe ceket, peluş yakasıyla klasik dış giyim stiline sıcak ve güçlü bir yorum katıyor. Regular fit kesimi, farklı katmanlarla rahatça kullanılabilen dengeli bir silüet oluşturuyor. Uzun kollu tasarım, mevsim geçişlerinde ve serin günlerd...\", \"attributes\": {\"Kol Tipi\": \"Uzun Kol\", \"Yaka Tipi\": \"Peluş Yaka\", \"Kapanış\": \"Fermuarlı\", \"Fit\": \"Regular Fit\", \"Kumaş\": \"%32 Koyun Yünü, %63 Polyester, %1 Poliamid, %1 Viskoz, %1 Pamuk, %2 Akrilik\", \"Kullanım Alanı\": \"Günlük Giyim, Dış Giyim\", \"Dış\": \"%2 AKRİLİK, %1 PAMUK, %2 VİSKOZ, %1 POLİAMİD, %63 POLYESTER, %31 KOYUN YÜNÜ\", \"Astar\": \"%100 POLYESTER\"}}, {\"id\": \"4154822\", \"name\": \"Uzun Kollu Cepli Fermuarlı Peluş Yaka Kışlık Mont\", \"brand\": \"Koton\", \"gender\": \"Erkek\", \"category\": \"Erkek > Giyim > Mont\", \"price\": 2999.99, \"currency\": \"TRY\", \"color\": \"Siyah\", \"colors\": [\"Siyah\"], \"sizes\": [\"S\", \"M\", \"L\", \"XL\"], \"fabric\": \"Dış: %92 POLYESTER, %8 POLİAMİD | Astar: %100 POLYESTER\", \"description\": \"Peluş yaka detaylı mont, soğuk havalarda hem şık hem de rahat bir seçim sunuyor. Fermuarlı yapısı pratik bir kullanım sunarken, cep detayı da fonksiyonellik katıyor. Bu mont, günlük kullanımdan özel etkinliklere kadar geniş bir yelpazede...\", \"attributes\": {\"Kol Tipi\": \"Uzun Kol\", \"Yaka Tipi\": \"Peluş Yaka\", \"Detay\": \"Fermuarlı, Cepli\", \"Kullanım Alanı\": \"Günlük Giyim\", \"Dış\": \"%92 POLYESTER, %8 POLİAMİD\", \"Astar\": \"%100 POLYESTER\"}}]}"
+        }
+      ],
+      "tools": [
+        {
+          "type": "function",
+          "function": {
+            "name": "search_products",
+            "description": "Katalogda hibrit arama (Bi-Encoder + Türkçe FTS + Cross-Encoder) ve kesin SQL filtreleriyle ürün arar.",
+            "parameters": {
+              "type": "object",
+              "properties": {
+                "query": {
+                  "type": "string",
+                  "description": "Ürün türü, stil, kesim veya kullanım amacını içeren temiz Türkçe arama metni (örn. \"kışlık şişme mont\", \"günlük keten gömlek\")."
+                },
+                "search_mode": {
+                  "type": "string",
+                  "enum": [
+                    "balanced",
+                    "exact",
+                    "semantic"
+                  ],
+                  "description": "Arama stratejisi: \"exact\" (spesifik kumaş/kesim/yaka/model terimleri), \"semantic\" (stil/ortam/mevsim/his ağırlıklı tanımlayıcı istekler), \"balanced\" (standart ürün aramaları, varsayılan)."
+                },
+                "category": {
+                  "type": "string",
+                  "description": "Belirli bir ürün kategorisi uyuyorsa `[Katalogdaki Mevcut Kategoriler]` listesinden seç (örn. 'Pantolon', 'Gömlek', 'Mont', 'Kazak & Süveter', 'Bere'). Belirsizse null bırak."
+                },
+                "colors": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  },
+                  "description": "Renk isteniyorsa yalnızca `[Katalogdaki Mevcut Renkler]` listesinden öncelik sırasıyla tam renk ve en yakın 1–2 ton. Renk belirtilmemişse null bırak."
+                },
+                "gender": {
+                  "type": "string",
+                  "enum": [
+                    "Kadın",
+                    "Erkek"
+                  ],
+                  "description": "Kesin cinsiyet belirtildiyse \"Kadın\" veya \"Erkek\"; unisex veya belirsizse null bırak."
+                },
+                "size": {
+                  "type": "string",
+                  "description": "Beden veya numara belirtildiyse (örn. \"S\", \"M\", \"XL\", \"XXL\", \"38\", \"Tek Beden\"). Belirtilmemişse null."
+                },
+                "min_price": {
+                  "type": "number",
+                  "description": "Minimum bütçe (TL). Belirtilmemişse null."
+                },
+                "max_price": {
+                  "type": "number",
+                  "description": "Maksimum bütçe (TL). Belirtilmemişse null."
+                }
+              },
+              "required": [
+                "query"
+              ]
+            }
+          }
+        }
+      ],
+      "tool_choice": "auto",
+      "expected_tool": {
+        "should_call": false
+      },
+      "product_ids_check": {
+        "required": true,
+        "min_ids": 3,
+        "max_ids": 3,
+        "allowed_ids": [
+          "4156074",
+          "4192819",
+          "4178180",
+          "4154822"
+        ],
+        "forbidden_ids": [
+          "4177769"
+        ],
+        "catalog_prices": {
+          "4156074": 1199.99,
+          "4158277": 1699.99,
+          "4192819": 999.99,
+          "4178180": 1699.99,
+          "4154822": 2999.99,
+          "4177769": 4499.99,
+          "4215972": 349.99
+        },
+        "max_total": 5500.0
+      },
+      "forbid_markdown_table": true,
+      "temperature": 0.0,
+      "max_tokens": 360,
+      "stream": true
+    }
+  ]
+}

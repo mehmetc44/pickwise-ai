@@ -20,3 +20,9 @@ This directory is dedicated to retrieval quality evaluation, model comparisons, 
     ```bash
     archive/.venv/bin/python -m streamlit run research/vision/app.py --server.port 8502
     ```
+- **[llm_benchmark/](llm_benchmark/server.py):**
+  - `server.py`: Local HTTP server & web UI (zero external web dependencies) for benchmarking LLM providers/models (reads API keys from `research/llm_benchmark/.env`).
+  - Launch from repo root (defaults to `http://127.0.0.1:8787`):
+    ```bash
+    python3 research/llm_benchmark/server.py
+    ```

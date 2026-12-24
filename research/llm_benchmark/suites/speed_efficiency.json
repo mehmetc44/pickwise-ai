@@ -1,0 +1,415 @@
+{
+  "id": "speed_efficiency",
+  "order": 6,
+  "name": "Hız & Token Verimliliği",
+  "description": "Fast route adayları için TTFT, gecikme, token disiplini, hızlı sınıflandırma ve normalizasyon.",
+  "target_route": "fast",
+  "agent_role": "fast",
+  "cases": [
+    {
+      "id": "sp_easy_category_one_word",
+      "title": "Tek Kelime Kategori Sınıflandırma",
+      "difficulty": "easy",
+      "tier": "smoke",
+      "tags": [
+        "speed",
+        "classification"
+      ],
+      "system_prompt": "Output ONLY one word from: OUTERWEAR, TOPS, BOTTOMS, DRESS, ACCESSORY.",
+      "prompt": "Su geçirmez kapüşonlu uzun yağmurluk",
+      "expect_json": false,
+      "must_contain_any": [
+        "outerwear"
+      ],
+      "max_words": 4,
+      "temperature": 0.0,
+      "max_tokens": 24,
+      "stream": true
+    },
+    {
+      "id": "sp_easy_intent_one_word",
+      "title": "Tek Kelime Niyet Etiketleme",
+      "difficulty": "easy",
+      "tier": "smoke",
+      "tags": [
+        "speed",
+        "classification"
+      ],
+      "system_prompt": "Output ONLY one word from: BUY, BROWSE, SUPPORT.",
+      "prompt": "Siparişim 4 gündür kargoya verilmedi, iptal etmek istiyorum.",
+      "expect_json": false,
+      "must_contain_any": [
+        "support"
+      ],
+      "max_words": 4,
+      "temperature": 0.0,
+      "max_tokens": 24,
+      "stream": true
+    },
+    {
+      "id": "sp_easy_gender_one_word",
+      "title": "Tek Kelime Cinsiyet Etiketleme",
+      "difficulty": "easy",
+      "tier": "full",
+      "tags": [
+        "speed",
+        "classification"
+      ],
+      "system_prompt": "Output ONLY one word from: KADIN, ERKEK, COCUK, BELIRSIZ.",
+      "prompt": "Yüksek bel cigarette kumaş pantolon",
+      "expect_json": false,
+      "must_contain_any": [
+        "kadın",
+        "kadin"
+      ],
+      "max_words": 4,
+      "temperature": 0.0,
+      "max_tokens": 24,
+      "stream": true
+    },
+    {
+      "id": "sp_easy_route_one_word",
+      "title": "Tek Kelime Ajan Yönlendirme",
+      "difficulty": "easy",
+      "tier": "full",
+      "tags": [
+        "speed",
+        "routing"
+      ],
+      "system_prompt": "Output ONLY one word from: SEARCH, OUTFIT, DIRECT.",
+      "prompt": "Bu siyah etekle düğünde ne giyebilirim?",
+      "expect_json": false,
+      "must_contain_any": [
+        "outfit"
+      ],
+      "max_words": 4,
+      "temperature": 0.0,
+      "max_tokens": 24,
+      "stream": true
+    },
+    {
+      "id": "sp_med_short_tr_summary",
+      "title": "Kısa Türkçe Ürün Özeti (<=30 Kelime)",
+      "difficulty": "medium",
+      "tier": "smoke",
+      "tags": [
+        "speed",
+        "summary",
+        "token_discipline"
+      ],
+      "system_prompt": "Türkçe olarak çok kısa ve öz özetle.",
+      "prompt": "En fazla 30 kelimede özetle:\nBu trençkot suya dayanıklı pamuk gabardin kumaştan üretilmiştir, çıkarılabilir bel kemeri sayesinde hem rahat hem klasik bir duruş sunar ve mevsim geçişlerinde günlük kullanıma uygundur.",
+      "expect_json": false,
+      "must_contain_all_groups": [
+        [
+          "trençkot"
+        ],
+        [
+          "suya",
+          "su"
+        ],
+        [
+          "kemer"
+        ]
+      ],
+      "max_words": 35,
+      "temperature": 0.1,
+      "max_tokens": 110,
+      "stream": true
+    },
+    {
+      "id": "sp_med_three_tips",
+      "title": "3 Kısa Kombin İpucu",
+      "difficulty": "medium",
+      "tier": "full",
+      "tags": [
+        "speed",
+        "conciseness"
+      ],
+      "system_prompt": "Kısa, pratik ve sadece Türkçe yanıt ver.",
+      "prompt": "Siyah slim fit gömlek ile kombin yapmak için tek satırlık tam 3 kısa ipucu yaz.",
+      "expect_json": false,
+      "max_words": 75,
+      "temperature": 0.2,
+      "max_tokens": 160,
+      "stream": true,
+      "judge_rubric": "Tam 3 adet kısa, pratik ve doğal Türkçe kombin ipucu vermeli, gereksiz giriş/kapanış gevezeliği yapmamalı."
+    },
+    {
+      "id": "sp_med_season_label",
+      "title": "Tek Kelime Mevsim Etiketleme",
+      "difficulty": "medium",
+      "tier": "full",
+      "tags": [
+        "speed",
+        "classification"
+      ],
+      "system_prompt": "Output ONLY one word from: YAZ, KIS, MEVSIMLIK, DORTMEVSIM.",
+      "prompt": "Üç iplik şardonlu kalın kapüşonlu sweatshirt",
+      "expect_json": false,
+      "must_contain_any": [
+        "kış",
+        "kis"
+      ],
+      "max_words": 4,
+      "temperature": 0.0,
+      "max_tokens": 24,
+      "stream": true
+    },
+    {
+      "id": "sp_med_size_normalize_json",
+      "title": "Hızlı Beden Normalizasyonu (JSON)",
+      "difficulty": "medium",
+      "tier": "smoke",
+      "tags": [
+        "speed",
+        "json",
+        "normalization"
+      ],
+      "system_prompt": "Return ONLY compact JSON.",
+      "prompt": "Normalize size: \"extra large beden\" -> {\"size\": \"XS\"|\"S\"|\"M\"|\"L\"|\"XL\"|\"XXL\"|\"Tek Beden\"}",
+      "expect_json": true,
+      "required_keys": [
+        "size"
+      ],
+      "enum_values": {
+        "size": [
+          "XS",
+          "S",
+          "M",
+          "L",
+          "XL",
+          "XXL",
+          "Tek Beden"
+        ]
+      },
+      "expected_values": {
+        "size": "XL"
+      },
+      "temperature": 0.0,
+      "max_tokens": 40,
+      "stream": true
+    },
+    {
+      "id": "sp_med_one_size_normalize_json",
+      "title": "Hızlı Tek Beden Normalizasyonu",
+      "difficulty": "medium",
+      "tier": "full",
+      "tags": [
+        "speed",
+        "json",
+        "normalization"
+      ],
+      "system_prompt": "Return ONLY compact JSON.",
+      "prompt": "Normalize size: \"standart one size\" -> {\"size\": \"XS\"|\"S\"|\"M\"|\"L\"|\"XL\"|\"XXL\"|\"Tek Beden\"}",
+      "expect_json": true,
+      "required_keys": [
+        "size"
+      ],
+      "enum_values": {
+        "size": [
+          "XS",
+          "S",
+          "M",
+          "L",
+          "XL",
+          "XXL",
+          "Tek Beden"
+        ]
+      },
+      "expected_values": {
+        "size": "Tek Beden"
+      },
+      "temperature": 0.0,
+      "max_tokens": 40,
+      "stream": true
+    },
+    {
+      "id": "sp_med_sentiment_one_word",
+      "title": "Tek Kelime Duygu Etiketleme",
+      "difficulty": "medium",
+      "tier": "full",
+      "tags": [
+        "speed",
+        "classification"
+      ],
+      "system_prompt": "Output ONLY one word from: POSITIVE, NEUTRAL, NEGATIVE.",
+      "prompt": "Kumaşı ince geldi ama rengi fena değil, kararsız kaldım.",
+      "expect_json": false,
+      "must_contain_any": [
+        "neutral"
+      ],
+      "max_words": 4,
+      "temperature": 0.0,
+      "max_tokens": 24,
+      "stream": true
+    },
+    {
+      "id": "sp_med_extract_product_id_fast",
+      "title": "Hızlı ID Çıkarma",
+      "difficulty": "medium",
+      "tier": "full",
+      "tags": [
+        "speed",
+        "extraction"
+      ],
+      "system_prompt": "Return ONLY the numeric product ID, nothing else.",
+      "prompt": "Önceki öneri: Uzun Kollu Blazer Ceket (3499.99 TL) [PRODUCT_IDS: 4104873, 4236625]. Kullanıcı ilk ürünün stoğunu soruyor.",
+      "expect_json": false,
+      "must_contain_any": [
+        "4104873"
+      ],
+      "must_not_contain": [
+        "4236625"
+      ],
+      "max_words": 4,
+      "temperature": 0.0,
+      "max_tokens": 24,
+      "stream": true
+    },
+    {
+      "id": "sp_hard_kids_guard_one_word",
+      "title": "Yetişkin/Çocuk Filtre Koruma Etiketi",
+      "difficulty": "hard",
+      "tier": "smoke",
+      "tags": [
+        "speed",
+        "classification",
+        "anti_noise"
+      ],
+      "system_prompt": "Output ONLY one word: ADULT or KIDS.",
+      "prompt": "Çocuk > Kız Çocuk (5-14 Yaş) > Kaban — Fermuarlı Polar Kaban",
+      "expect_json": false,
+      "must_contain_any": [
+        "kids"
+      ],
+      "max_words": 4,
+      "temperature": 0.0,
+      "max_tokens": 24,
+      "stream": true
+    },
+    {
+      "id": "sp_hard_compact_route_json",
+      "title": "Düşük Tokenlı Katı Yönlendirme JSON",
+      "difficulty": "hard",
+      "tier": "full",
+      "tags": [
+        "speed",
+        "json",
+        "routing"
+      ],
+      "system_prompt": "Respond ONLY with minified JSON, no spaces or markdown.",
+      "prompt": "User: \"bunun mavisini bul\" -> {\"route\":\"search\"|\"outfit\"|\"direct\",\"ref_prev\":true|false}",
+      "expect_json": true,
+      "required_keys": [
+        "route",
+        "ref_prev"
+      ],
+      "key_types": {
+        "route": "str",
+        "ref_prev": "bool"
+      },
+      "enum_values": {
+        "route": [
+          "search",
+          "outfit",
+          "direct"
+        ]
+      },
+      "expected_values": {
+        "route": "search",
+        "ref_prev": true
+      },
+      "temperature": 0.0,
+      "max_tokens": 45,
+      "stream": true
+    },
+    {
+      "id": "sp_hard_clean_search_keywords",
+      "title": "Gereksiz Sohbetten Temiz Arama Anahtar Kelimesi",
+      "difficulty": "hard",
+      "tier": "full",
+      "tags": [
+        "speed",
+        "token_discipline",
+        "query_rewrite"
+      ],
+      "system_prompt": "Sadece kısa Türkçe arama kelimesini yaz (en fazla 5 kelime). Açıklama ekleme.",
+      "prompt": "Merhaba ya acaba hafta sonu için şöyle rahat bir erkek kadife pantolon bulabilir misiniz teşekkürler",
+      "expect_json": false,
+      "must_contain_all_groups": [
+        [
+          "kadife"
+        ],
+        [
+          "pantolon"
+        ]
+      ],
+      "must_not_contain": [
+        "merhaba",
+        "teşekkür",
+        "acaba"
+      ],
+      "max_words": 6,
+      "temperature": 0.0,
+      "max_tokens": 30,
+      "stream": true
+    },
+    {
+      "id": "sp_hard_color_map_fast_json",
+      "title": "Hızlı Katalog Renk Eşleme JSON",
+      "difficulty": "hard",
+      "tier": "full",
+      "tags": [
+        "speed",
+        "json",
+        "color_grounding"
+      ],
+      "system_prompt": "Return ONLY JSON. Pick closest color from: Siyah, Ekru, Kahve, Lacivert, Gri, Bordo, Antrasit, Vizon.",
+      "prompt": "User color: \"koyu füme\" -> {\"color\": string}",
+      "expect_json": true,
+      "required_keys": [
+        "color"
+      ],
+      "enum_values": {
+        "color": [
+          "Siyah",
+          "Ekru",
+          "Kahve",
+          "Lacivert",
+          "Gri",
+          "Bordo",
+          "Antrasit",
+          "Vizon"
+        ]
+      },
+      "expected_values": {
+        "color": "Antrasit"
+      },
+      "temperature": 0.0,
+      "max_tokens": 40,
+      "stream": true
+    },
+    {
+      "id": "sp_hard_oos_binary_flag",
+      "title": "Hızlı Stok Durumu Tespiti",
+      "difficulty": "hard",
+      "tier": "full",
+      "tags": [
+        "speed",
+        "classification",
+        "grounding"
+      ],
+      "system_prompt": "Output ONLY one word: AVAILABLE or UNAVAILABLE.",
+      "prompt": "Product: {\"color\": \"Lacivert\", \"availability\": \"OutOfStock\", \"sizes\": [\"34\", \"36\"]}",
+      "expect_json": false,
+      "must_contain_any": [
+        "unavailable"
+      ],
+      "max_words": 4,
+      "temperature": 0.0,
+      "max_tokens": 24,
+      "stream": true
+    }
+  ]
+}

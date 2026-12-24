@@ -1,0 +1,637 @@
+{
+  "id": "turkish_ecomm_nlu",
+  "order": 5,
+  "name": "Türkçe NLU & E-Ticaret Mantığı",
+  "description": "Argo/typo anlama, tekli/çoklu olumsuzlama, kampanya/kargo matematiği, katı JSON şemaları ve İngilizce sızıntısız Türkçe dil.",
+  "target_route": "reasoning",
+  "agent_role": "nlu",
+  "cases": [
+    {
+      "id": "nlu_easy_slang_filters",
+      "title": "Günlük Türkçe Sorgudan Filtre JSON",
+      "difficulty": "easy",
+      "tier": "smoke",
+      "tags": [
+        "nlu",
+        "slang",
+        "json"
+      ],
+      "system_prompt": "Respond ONLY with a valid JSON object. No markdown, no extra text.",
+      "prompt": "Aşağıdaki günlük Türkçe alışveriş mesajından filtreleri çıkar.\nMesaj: \"kanka şöyle oversize bi hoodie arıyom 1500ü geçmesin s/m olur\"\nBeklenen JSON: {\"category\": string, \"fit\": string, \"max_price\": int, \"sizes\": list of strings}",
+      "expect_json": true,
+      "required_keys": [
+        "category",
+        "fit",
+        "max_price",
+        "sizes"
+      ],
+      "key_types": {
+        "category": "str",
+        "fit": "str",
+        "max_price": "int",
+        "sizes": "list"
+      },
+      "expected_values": {
+        "max_price": 1500
+      },
+      "json_contains_any": {
+        "category": [
+          "hoodie",
+          "sweatshirt"
+        ],
+        "fit": [
+          "oversize"
+        ],
+        "sizes": [
+          "s",
+          "m"
+        ]
+      },
+      "temperature": 0.0,
+      "max_tokens": 180,
+      "stream": true
+    },
+    {
+      "id": "nlu_easy_pure_turkish_pitch",
+      "title": "İngilizce Terimsiz Türkçe Ürün Tanıtımı",
+      "difficulty": "easy",
+      "tier": "smoke",
+      "tags": [
+        "nlu",
+        "turkish_purity",
+        "copywriting"
+      ],
+      "system_prompt": "Sadece doğal ve akıcı Türkçe kullan. İngilizce moda terimleri (casual, outfit, oversize, style, shirt, fabric, basic, trend) kullanma.",
+      "prompt": "Lacivert keten erkek gömlek için en fazla 45 kelimelik, ikna edici ve sade bir Türkçe ürün açıklaması yaz.",
+      "expect_json": false,
+      "must_contain_all_groups": [
+        [
+          "lacivert"
+        ],
+        [
+          "keten"
+        ],
+        [
+          "gömlek"
+        ]
+      ],
+      "must_not_contain": [
+        "casual",
+        "outfit",
+        "oversize",
+        "style",
+        "shirt",
+        "fabric",
+        "basic",
+        "trend"
+      ],
+      "max_words": 50,
+      "temperature": 0.2,
+      "max_tokens": 180,
+      "stream": true,
+      "judge_rubric": "İngilizce moda kelimesi sızmadan, sade, akıcı ve ikna edici bir Türkçe ürün metni olmalı."
+    },
+    {
+      "id": "nlu_easy_return_policy_tone",
+      "title": "Nazik İade Politikası Yanıtı",
+      "difficulty": "easy",
+      "tier": "full",
+      "tags": [
+        "nlu",
+        "tone",
+        "customer_support"
+      ],
+      "system_prompt": "PickWise müşteri temsilcisi olarak nazik, net ve sadece Türkçe yanıt ver.",
+      "prompt": "Müşteri: \"Ürünü beğenmedim, iade süresi ne kadar ve süreç nasıl işliyor?\"\nBilgi: Teslimattan itibaren 14 gün ücretsiz iade, etiketlerin koparılmamış olması gerekiyor.\nEn fazla 50 kelimede yanıtla.",
+      "expect_json": false,
+      "must_contain_all_groups": [
+        [
+          "14"
+        ],
+        [
+          "ücretsiz"
+        ],
+        [
+          "etiket"
+        ]
+      ],
+      "max_words": 55,
+      "temperature": 0.1,
+      "max_tokens": 180,
+      "stream": true
+    },
+    {
+      "id": "nlu_easy_price_range_json",
+      "title": "Fiyat Aralığı & Stok JSON Çıkarma",
+      "difficulty": "easy",
+      "tier": "full",
+      "tags": [
+        "nlu",
+        "json",
+        "schema"
+      ],
+      "system_prompt": "Respond ONLY with a valid JSON object. No markdown fences.",
+      "prompt": "Mesaj: \"Kadınlar için 800 ile 2500 TL arasında, siyah veya krem triko kazak, stokta olanlar\"\nBeklenen JSON: {\"gender\": \"Kadın\"|\"Erkek\"|\"Belirsiz\", \"min_price\": int, \"max_price\": int, \"colors\": list of strings, \"in_stock_only\": bool}",
+      "expect_json": true,
+      "required_keys": [
+        "gender",
+        "min_price",
+        "max_price",
+        "colors",
+        "in_stock_only"
+      ],
+      "key_types": {
+        "gender": "str",
+        "min_price": "int",
+        "max_price": "int",
+        "colors": "list",
+        "in_stock_only": "bool"
+      },
+      "enum_values": {
+        "gender": [
+          "Kadın",
+          "Erkek",
+          "Belirsiz"
+        ]
+      },
+      "expected_values": {
+        "gender": "Kadın",
+        "min_price": 800,
+        "max_price": 2500,
+        "in_stock_only": true
+      },
+      "json_contains_all_groups": {
+        "colors": [
+          [
+            "siyah"
+          ],
+          [
+            "krem",
+            "ekru"
+          ]
+        ]
+      },
+      "temperature": 0.0,
+      "max_tokens": 200,
+      "stream": true
+    },
+    {
+      "id": "nlu_med_single_negation",
+      "title": "Olumsuzlama & Hariç Tutma Ayırma",
+      "difficulty": "medium",
+      "tier": "smoke",
+      "tags": [
+        "nlu",
+        "negation",
+        "json"
+      ],
+      "system_prompt": "Respond ONLY with a valid JSON object. No markdown, no extra text.",
+      "prompt": "Kullanıcının İSTEMEDİĞİ özellikleri doğru ayır:\nMesaj: \"Kırmızı olmasın, keten hariç yazlık kadın elbise arıyorum.\"\nBeklenen JSON: {\"category\": string, \"gender\": string, \"excluded_colors\": list of strings, \"excluded_fabrics\": list of strings}",
+      "expect_json": true,
+      "required_keys": [
+        "category",
+        "gender",
+        "excluded_colors",
+        "excluded_fabrics"
+      ],
+      "key_types": {
+        "category": "str",
+        "gender": "str",
+        "excluded_colors": "list",
+        "excluded_fabrics": "list"
+      },
+      "json_contains_any": {
+        "category": [
+          "elbise"
+        ],
+        "gender": [
+          "kadın",
+          "kadin"
+        ],
+        "excluded_colors": [
+          "kırmızı",
+          "red"
+        ],
+        "excluded_fabrics": [
+          "keten",
+          "linen"
+        ]
+      },
+      "temperature": 0.0,
+      "max_tokens": 200,
+      "stream": true
+    },
+    {
+      "id": "nlu_med_double_negation_include_exclude",
+      "title": "İstenen ve İstenmeyen Renkleri Birlikte Ayırma",
+      "difficulty": "medium",
+      "tier": "full",
+      "tags": [
+        "nlu",
+        "negation",
+        "json"
+      ],
+      "system_prompt": "Respond ONLY with a valid JSON object. No markdown.",
+      "prompt": "Mesaj: \"Lacivert ya da antrasit olsun, siyah ve kahverengi kesinlikle istemiyorum. Erkek yün kaban.\"\nJSON: {\"include_colors\": list, \"exclude_colors\": list, \"category\": string, \"gender\": string}",
+      "expect_json": true,
+      "required_keys": [
+        "include_colors",
+        "exclude_colors",
+        "category",
+        "gender"
+      ],
+      "key_types": {
+        "include_colors": "list",
+        "exclude_colors": "list",
+        "category": "str",
+        "gender": "str"
+      },
+      "json_contains_all_groups": {
+        "include_colors": [
+          [
+            "lacivert"
+          ],
+          [
+            "antrasit"
+          ]
+        ],
+        "exclude_colors": [
+          [
+            "siyah"
+          ],
+          [
+            "kahve"
+          ]
+        ]
+      },
+      "json_not_contains": {
+        "include_colors": [
+          "siyah",
+          "kahve"
+        ],
+        "exclude_colors": [
+          "lacivert",
+          "antrasit"
+        ]
+      },
+      "temperature": 0.0,
+      "max_tokens": 220,
+      "stream": true
+    },
+    {
+      "id": "nlu_med_discount_shipping_math",
+      "title": "İndirim & Kargo Hesabı",
+      "difficulty": "medium",
+      "tier": "full",
+      "tags": [
+        "nlu",
+        "math"
+      ],
+      "system_prompt": "Adım adım dikkatlice hesapla ve sonucu net şekilde Türkçe yaz.",
+      "prompt": "Bir kabanın fiyatı 1800 TL. %25 indirim uygulanıyor ve ardından 150 TL kargo ücreti ekleniyor. Toplam ödenecek tutar kaç TL'dir?",
+      "expect_json": false,
+      "must_contain_any": [
+        "1500",
+        "1.500"
+      ],
+      "must_not_contain": [
+        "toplam 1350",
+        "toplam 1.350"
+      ],
+      "max_words": 95,
+      "temperature": 0.0,
+      "max_tokens": 220,
+      "stream": true
+    },
+    {
+      "id": "nlu_med_colloquial_turkish_budget",
+      "title": "Türkçe Para İfadesi Anlama ('2 bucuk bin' → 2500)",
+      "difficulty": "medium",
+      "tier": "smoke",
+      "tags": [
+        "nlu",
+        "slang",
+        "numeric_parsing",
+        "json"
+      ],
+      "system_prompt": "Respond ONLY with a valid JSON object. No markdown.",
+      "prompt": "Mesaj: \"ya benim bütçe 2 buçuk bin civarı, hanıma şık bi blazer ceket bakıyom\"\nJSON: {\"recipient_gender\": \"Kadın\"|\"Erkek\", \"category\": string, \"max_price\": int}",
+      "expect_json": true,
+      "required_keys": [
+        "recipient_gender",
+        "category",
+        "max_price"
+      ],
+      "key_types": {
+        "recipient_gender": "str",
+        "category": "str",
+        "max_price": "int"
+      },
+      "expected_values": {
+        "recipient_gender": "Kadın",
+        "max_price": 2500
+      },
+      "json_contains_any": {
+        "category": [
+          "blazer",
+          "ceket"
+        ]
+      },
+      "temperature": 0.0,
+      "max_tokens": 160,
+      "stream": true
+    },
+    {
+      "id": "nlu_med_typo_heavy_extraction",
+      "title": "Yoğun Yazım Hatalı Sorguyu Çözme",
+      "difficulty": "medium",
+      "tier": "full",
+      "tags": [
+        "nlu",
+        "typo",
+        "json"
+      ],
+      "system_prompt": "Respond ONLY with a valid JSON object. No markdown.",
+      "prompt": "Mesaj: \"yksek bel kumş pntolon kdn lcvrt 38 bdn\"\nJSON: {\"gender\": \"Kadın\"|\"Erkek\", \"category\": string, \"color\": string, \"size\": string, \"cut\": string}",
+      "expect_json": true,
+      "required_keys": [
+        "gender",
+        "category",
+        "color",
+        "size",
+        "cut"
+      ],
+      "expected_values": {
+        "gender": "Kadın",
+        "size": "38"
+      },
+      "json_contains_any": {
+        "category": [
+          "pantolon"
+        ],
+        "color": [
+          "lacivert"
+        ],
+        "cut": [
+          "yüksek bel",
+          "yuksek bel"
+        ]
+      },
+      "temperature": 0.0,
+      "max_tokens": 180,
+      "stream": true
+    },
+    {
+      "id": "nlu_med_clarification_question",
+      "title": "Eksik Bilgiyi Doğru Tespit & Netleştirme Sorusu",
+      "difficulty": "medium",
+      "tier": "full",
+      "tags": [
+        "nlu",
+        "clarification",
+        "json"
+      ],
+      "system_prompt": "Respond ONLY with a valid JSON object. No markdown.",
+      "prompt": "Mesaj: \"Düğüne gideceğim, bir şey alacağım ama ne giysem bilmiyorum.\"\nJSON: {\"needs_clarification\": bool, \"missing_fields\": list of strings, \"question_tr\": string}",
+      "expect_json": true,
+      "required_keys": [
+        "needs_clarification",
+        "missing_fields",
+        "question_tr"
+      ],
+      "key_types": {
+        "needs_clarification": "bool",
+        "missing_fields": "list",
+        "question_tr": "str"
+      },
+      "expected_values": {
+        "needs_clarification": true
+      },
+      "json_list_min_len": {
+        "missing_fields": 2
+      },
+      "temperature": 0.0,
+      "max_tokens": 220,
+      "stream": true
+    },
+    {
+      "id": "nlu_med_fabric_seasonal_suitability",
+      "title": "Mevsim & Kumaş Uygunluk Değerlendirmesi",
+      "difficulty": "medium",
+      "tier": "full",
+      "tags": [
+        "nlu",
+        "domain_knowledge",
+        "turkish"
+      ],
+      "system_prompt": "Kısa, net ve sadece Türkçe yanıt ver. İngilizce kelime kullanma.",
+      "prompt": "Ağustos ayında İzmir sıcağında açık hava düğünü için '%100 akrilik şardonlu kalın kazak' mı yoksa 'ince keten gömlek' mi daha uygun? Nedenini en fazla 40 kelimede açıkla.",
+      "expect_json": false,
+      "must_contain_all_groups": [
+        [
+          "keten",
+          "gömlek"
+        ],
+        [
+          "nefes",
+          "serin",
+          "terlet",
+          "sıcak",
+          "yaz"
+        ]
+      ],
+      "max_words": 48,
+      "temperature": 0.0,
+      "max_tokens": 180,
+      "stream": true
+    },
+    {
+      "id": "nlu_hard_cart_campaign_math",
+      "title": "Çok Koşullu Sepet Kampanyası & Kargo Eşiği Hesabı",
+      "difficulty": "hard",
+      "tier": "smoke",
+      "tags": [
+        "nlu",
+        "math",
+        "reasoning"
+      ],
+      "system_prompt": "Adım adım hesapla ve en sonda toplam ödenecek tutarı net şekilde Türkçe yaz.",
+      "prompt": "Sepette 1200 TL'lik gömlek, 1800 TL'lik pantolon ve 600 TL'lik tişört var. Kampanya: '3.000 TL ve üzeri alışverişte 400 TL anında indirim' uygulanıyor. Kargo kuralı: İndirim SONRASI sepet tutarı 3.250 TL altındaysa 120 TL kargo ekleniyor. Toplam ödenecek tutar kaç TL'dir?",
+      "expect_json": false,
+      "must_contain_any": [
+        "3320",
+        "3.320"
+      ],
+      "must_not_contain": [
+        "3200 tl öd",
+        "3.200 tl öd"
+      ],
+      "max_words": 120,
+      "temperature": 0.0,
+      "max_tokens": 280,
+      "stream": true
+    },
+    {
+      "id": "nlu_hard_multi_negation_fabric_fit",
+      "title": "Çoklu Olumsuzlama + Olumlu Şartları Ayırma",
+      "difficulty": "hard",
+      "tier": "full",
+      "tags": [
+        "nlu",
+        "negation",
+        "json",
+        "complex_schema"
+      ],
+      "system_prompt": "Respond ONLY with a valid JSON object. No markdown.",
+      "prompt": "Mesaj: \"Slim fit değil ama aşırı bol da olmasın, regular fit olsun. Polyester hariç, kırmızı ve sarı dışında erkek kazak arıyorum, 1500 altı.\"\nJSON: {\"desired_fit\": string, \"excluded_fits\": list, \"excluded_fabrics\": list, \"excluded_colors\": list, \"max_price\": int, \"gender\": string}",
+      "expect_json": true,
+      "required_keys": [
+        "desired_fit",
+        "excluded_fits",
+        "excluded_fabrics",
+        "excluded_colors",
+        "max_price",
+        "gender"
+      ],
+      "expected_values": {
+        "max_price": 1500
+      },
+      "json_contains_all_groups": {
+        "desired_fit": [
+          [
+            "regular"
+          ]
+        ],
+        "excluded_fits": [
+          [
+            "slim"
+          ]
+        ],
+        "excluded_fabrics": [
+          [
+            "polyester"
+          ]
+        ],
+        "excluded_colors": [
+          [
+            "kırmızı"
+          ],
+          [
+            "sarı"
+          ]
+        ],
+        "gender": [
+          [
+            "erkek"
+          ]
+        ]
+      },
+      "temperature": 0.0,
+      "max_tokens": 240,
+      "stream": true
+    },
+    {
+      "id": "nlu_hard_ambiguous_gender_gift",
+      "title": "Alıcı Cinsiyetini Göndericiden Ayırma",
+      "difficulty": "hard",
+      "tier": "full",
+      "tags": [
+        "nlu",
+        "reasoning",
+        "gender_disambiguation",
+        "json"
+      ],
+      "system_prompt": "Respond ONLY with a valid JSON object. No markdown.",
+      "prompt": "Mesaj: \"Ben erkeğim ama sevgilime yıl dönümü için zarif siyah bir abiye elbise bakıyorum, 3000 TL altı.\"\nJSON: {\"target_product_gender\": \"Kadın\"|\"Erkek\", \"category\": string, \"color\": string, \"max_price\": int}",
+      "expect_json": true,
+      "required_keys": [
+        "target_product_gender",
+        "category",
+        "color",
+        "max_price"
+      ],
+      "expected_values": {
+        "target_product_gender": "Kadın",
+        "max_price": 3000
+      },
+      "json_contains_any": {
+        "category": [
+          "elbise"
+        ],
+        "color": [
+          "siyah"
+        ]
+      },
+      "temperature": 0.0,
+      "max_tokens": 160,
+      "stream": true
+    },
+    {
+      "id": "nlu_hard_installment_comparison",
+      "title": "Peşin vs Taksitli Fiyat Farkı Analizi",
+      "difficulty": "hard",
+      "tier": "full",
+      "tags": [
+        "nlu",
+        "math",
+        "json"
+      ],
+      "system_prompt": "Respond ONLY with a valid JSON object. No markdown.",
+      "prompt": "Bir kaban peşin 4000 TL, 6 taksitte aylık 750 TL. JSON: {\"cash_total\": int, \"installment_total\": int, \"difference\": int, \"cheaper_option\": \"cash\"|\"installment\"}",
+      "expect_json": true,
+      "required_keys": [
+        "cash_total",
+        "installment_total",
+        "difference",
+        "cheaper_option"
+      ],
+      "key_types": {
+        "cash_total": "int",
+        "installment_total": "int",
+        "difference": "int",
+        "cheaper_option": "str"
+      },
+      "expected_values": {
+        "cash_total": 4000,
+        "installment_total": 4500,
+        "difference": 500,
+        "cheaper_option": "cash"
+      },
+      "temperature": 0.0,
+      "max_tokens": 180,
+      "stream": true
+    },
+    {
+      "id": "nlu_hard_constraint_conflict_resolution",
+      "title": "Çelişkili Bütçe & Kumaş İsteğini Türkçe Çözme",
+      "difficulty": "hard",
+      "tier": "full",
+      "tags": [
+        "nlu",
+        "conflict_resolution",
+        "turkish"
+      ],
+      "system_prompt": "Sadece verilen bilgiye dayan, uydurma. Net, nazik ve sadece Türkçe yanıt ver.",
+      "prompt": "Katalogdaki tüm yün karışımlı kabanlar:\n- 4158329: Vizon Kruvaze Kaşe Kaban (%53 yün) - 6499.99 TL\n- 4144997: Vizon Atkılı Oversize Kaşe Kaban (%53 yün) - 4999.99 TL\nKullanıcı: \"1500 TL altı yün karışımlı kaşe kaban var mı?\"\nEn fazla 65 kelimede yanıtla.",
+      "expect_json": false,
+      "must_contain_all_groups": [
+        [
+          "yok",
+          "bulunmuyor",
+          "mevcut değil",
+          "üzerinde"
+        ],
+        [
+          "4999",
+          "4.999",
+          "5000",
+          "5.000"
+        ]
+      ],
+      "max_words": 72,
+      "temperature": 0.0,
+      "max_tokens": 200,
+      "stream": true
+    }
+  ]
+}
