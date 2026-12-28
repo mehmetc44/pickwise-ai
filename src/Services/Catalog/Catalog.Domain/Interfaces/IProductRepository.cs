@@ -20,26 +20,32 @@ public interface IProductRepository
         string? sortBy = null,
         CancellationToken cancellationToken = default);
 
-    Task<(IReadOnlySet<string> AllowedModelIds, IReadOnlyList<(string ModelGroupId, double Similarity)> VectorRanked)>
-        SearchVectorCandidatesAsync(
-            float[] queryVector,
-            int topK,
-            string? gender = null,
-            string? category = null,
-            int? categoryId = null,
-            string? color = null,
-            string? size = null,
-            decimal? minPrice = null,
-            decimal? maxPrice = null,
-            IReadOnlyList<string>? colors = null,
-            CancellationToken cancellationToken = default);
+    Task<IReadOnlyList<(string ModelGroupId, double Similarity)>> SearchVectorCandidatesAsync(
+        float[] queryVector,
+        int topK,
+        string? gender = null,
+        string? category = null,
+        int? categoryId = null,
+        string? color = null,
+        string? size = null,
+        decimal? minPrice = null,
+        decimal? maxPrice = null,
+        IReadOnlyList<string>? colors = null,
+        CancellationToken cancellationToken = default);
 
     Task<IReadOnlyList<string>> GetDistinctColorsAsync(CancellationToken cancellationToken = default);
 
-    Task<IReadOnlyList<string>> SearchKeywordCandidatesAsync(
+    Task<IReadOnlyList<(string ModelGroupId, double RankScore)>> SearchKeywordCandidatesAsync(
         string query,
-        IReadOnlySet<string> allowedModelIds,
         int topK,
+        string? gender = null,
+        string? category = null,
+        int? categoryId = null,
+        string? color = null,
+        string? size = null,
+        decimal? minPrice = null,
+        decimal? maxPrice = null,
+        IReadOnlyList<string>? colors = null,
         CancellationToken cancellationToken = default);
 
     Task<IReadOnlyDictionary<string, ProductModel>> GetModelsByIdsAsync(

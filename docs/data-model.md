@@ -34,6 +34,7 @@ erDiagram
         jsonb attributes
         string content_hash
         vector_768 embedding
+        tsvector search_tsv
         datetime created_at
         datetime updated_at
     }
@@ -60,7 +61,7 @@ erDiagram
   - `full_path` enables fast ancestor/descendant filtering across nested categories (`pm.category_path ILIKE c.full_path || '%'`).
 - **`product_models`**
   - Represents a logical product model (`model_group_id` primary key) shared across color/size variants.
-  - Stores normalized metadata (`name`, `brand`, `gender`, `category_path`, `description`, `fabric`), flexible `jsonb` `attributes`, a `content_hash` for idempotent embedding/ingestion tracking, and a `vector(768)` `embedding` column mapped via `Pgvector.Vector`.
+  - Stores normalized metadata (`name`, `brand`, `gender`, `category_path`, `description`, `fabric`), flexible `jsonb` `attributes`, a `content_hash` for idempotent embedding/ingestion tracking, a `vector(768)` `embedding` column mapped via `Pgvector.Vector`, and a `tsvector` column (`search_tsv`) maintained automatically by the `trg_product_models_search_tsv` `BEFORE INSERT OR UPDATE` trigger for weighted Turkish Full-Text Search.
 - **`product_variants`**
   - Represents sellable SKU/color entries (`product_id` primary key) linked to `product_models` via `model_group_id`.
   - Stores `color`, `price`, `currency`, `availability`, `product_url`, and `jsonb` arrays for `sizes` and `images`.
@@ -89,3 +90,16 @@ erDiagram
   - `GET /categories` — Root categories with optional hierarchical subcategories (`includeSub`).
   - `GET /categories/popular` — Popular categories (`limit`) for storefront showcases.
   - `GET /categories/{id}` & `GET /categories/{id}/subcategories` — Single category details and direct children.
+
+---
+
+## Search & Filter Indexes
+
+Created idempotently by [`SearchIndexInitializer`](../src/Services/Catalog/Catalog.Infrastructure/Data/SearchIndexInitializer.cs) on `Catalog.API` startup and by `catalog-ingestor/app/db_sync.py`:
+
+| Index Name | Table / Column | Type | Purpose |
+| :--- | :--- | :--- | :--- |
+| `idx_product_models_search_tsv` | `product_models (search_tsv)` | `GIN` | Inverted Turkish full-text index (`A`: name, `B`: category + fabric, `C`: JSONB attribute values, `D`: description) |
+| `idx_product_models_embedding` | `product_models (embedding)` | `HNSW (vector_cosine_ops)` | Approximate nearest-neighbor cosine similarity search for `pgvector` |
+| `idx_product_models_gender` | `product_models (gender)` | `B-Tree` | Fast hard filtering by `gender` |
+| `idx_product_variants_price` | `product_variants (price)` | `B-Tree` | Fast hard filtering by `minPrice` / `maxPrice` |

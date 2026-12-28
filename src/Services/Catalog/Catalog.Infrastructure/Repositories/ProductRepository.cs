@@ -2,7 +2,6 @@ namespace Catalog.Infrastructure.Repositories;
 
 using System.Data;
 using System.Globalization;
-using System.Text;
 using Catalog.Domain.Entities;
 using Catalog.Domain.Interfaces;
 using Catalog.Infrastructure.Data;
@@ -131,25 +130,18 @@ public class ProductRepository : IProductRepository
         return (items, totalCount);
     }
 
-    public async Task<(IReadOnlySet<string> AllowedModelIds, IReadOnlyList<(string ModelGroupId, double Similarity)> VectorRanked)>
-        SearchVectorCandidatesAsync(
-            float[] queryVector,
-            int topK,
-            string? gender = null,
-            string? category = null,
-            int? categoryId = null,
-            string? color = null,
-            string? size = null,
-            decimal? minPrice = null,
-            decimal? maxPrice = null,
-            IReadOnlyList<string>? colors = null,
-            CancellationToken cancellationToken = default)
+    private static void AppendSearchFilterPredicates(
+        List<string> whereParts,
+        List<NpgsqlParameter> parameters,
+        string? gender,
+        string? category,
+        int? categoryId,
+        string? color,
+        string? size,
+        decimal? minPrice,
+        decimal? maxPrice,
+        IReadOnlyList<string>? colors)
     {
-        var vectorLiteral = "[" + string.Join(",", queryVector.Select(x => x.ToString(CultureInfo.InvariantCulture))) + "]";
-
-        var whereParts = new List<string> { "pm.embedding IS NOT NULL" };
-        var parameters = new List<NpgsqlParameter> { new("vec", vectorLiteral) };
-
         if (!string.IsNullOrWhiteSpace(gender))
         {
             whereParts.Add("pm.gender ILIKE @gender");
@@ -215,17 +207,144 @@ public class ProductRepository : IProductRepository
         {
             whereParts.Add($"EXISTS (SELECT 1 FROM product_variants pv WHERE pv.model_group_id = pm.model_group_id AND {string.Join(" AND ", variantParts)})");
         }
+    }
 
-        var sql = $@"
+    public async Task<IReadOnlyList<(string ModelGroupId, double Similarity)>> SearchVectorCandidatesAsync(
+        float[] queryVector,
+        int topK,
+        string? gender = null,
+        string? category = null,
+        int? categoryId = null,
+        string? color = null,
+        string? size = null,
+        decimal? minPrice = null,
+        decimal? maxPrice = null,
+        IReadOnlyList<string>? colors = null,
+        CancellationToken cancellationToken = default)
+    {
+        var vectorLiteral = "[" + string.Join(",", queryVector.Select(x => x.ToString(CultureInfo.InvariantCulture))) + "]";
+
+        var whereParts = new List<string> { "pm.embedding IS NOT NULL" };
+        var parameters = new List<NpgsqlParameter>
+        {
+            new("vec", vectorLiteral),
+            new("topK", topK),
+        };
+        AppendSearchFilterPredicates(whereParts, parameters, gender, category, categoryId, color, size, minPrice, maxPrice, colors);
+
+        var sql = $"""
             SELECT pm.model_group_id,
                    1 - (pm.embedding <=> @vec::vector) AS similarity
             FROM product_models pm
             WHERE {string.Join(" AND ", whereParts)}
-            ORDER BY pm.embedding <=> @vec::vector;";
+            ORDER BY pm.embedding <=> @vec::vector
+            LIMIT @topK;
+            """;
 
-        var allowed = new HashSet<string>();
         var ranked = new List<(string, double)>(topK);
+        var efSearch = Math.Clamp(Math.Max(topK, 100), 40, 1000);
+        var conn = await GetOpenConnectionAsync(cancellationToken);
+        await using var tx = await conn.BeginTransactionAsync(cancellationToken);
 
+        await using (var efCmd = new NpgsqlCommand($"SET LOCAL hnsw.ef_search = {efSearch};", conn, tx))
+        {
+            await efCmd.ExecuteNonQueryAsync(cancellationToken);
+        }
+
+        // Enable pgvector 0.8+ iterative scan inside a savepoint so older versions degrade gracefully
+        try
+        {
+            await using (var spCmd = new NpgsqlCommand("SAVEPOINT sp_hnsw_iter;", conn, tx))
+            {
+                await spCmd.ExecuteNonQueryAsync(cancellationToken);
+            }
+            await using (var iterCmd = new NpgsqlCommand("SET LOCAL hnsw.iterative_scan = relaxed_order;", conn, tx))
+            {
+                await iterCmd.ExecuteNonQueryAsync(cancellationToken);
+            }
+            await using (var relCmd = new NpgsqlCommand("RELEASE SAVEPOINT sp_hnsw_iter;", conn, tx))
+            {
+                await relCmd.ExecuteNonQueryAsync(cancellationToken);
+            }
+        }
+        catch (PostgresException)
+        {
+            await using (var rbCmd = new NpgsqlCommand("ROLLBACK TO SAVEPOINT sp_hnsw_iter;", conn, tx))
+            {
+                await rbCmd.ExecuteNonQueryAsync(cancellationToken);
+            }
+            await using (var relCmd = new NpgsqlCommand("RELEASE SAVEPOINT sp_hnsw_iter;", conn, tx))
+            {
+                await relCmd.ExecuteNonQueryAsync(cancellationToken);
+            }
+        }
+
+        await using (var cmd = new NpgsqlCommand(sql, conn, tx))
+        {
+            cmd.Parameters.AddRange(parameters.ToArray());
+            await using var reader = await cmd.ExecuteReaderAsync(cancellationToken);
+            while (await reader.ReadAsync(cancellationToken))
+            {
+                var mgid = reader.GetString(0);
+                var sim = reader.IsDBNull(1) ? 0.0 : reader.GetDouble(1);
+                ranked.Add((mgid, sim));
+            }
+        }
+
+        await tx.CommitAsync(cancellationToken);
+        return ranked;
+    }
+
+    public async Task<IReadOnlyList<(string ModelGroupId, double RankScore)>> SearchKeywordCandidatesAsync(
+        string query,
+        int topK,
+        string? gender = null,
+        string? category = null,
+        int? categoryId = null,
+        string? color = null,
+        string? size = null,
+        decimal? minPrice = null,
+        decimal? maxPrice = null,
+        IReadOnlyList<string>? colors = null,
+        CancellationToken cancellationToken = default)
+    {
+        if (string.IsNullOrWhiteSpace(query))
+        {
+            return [];
+        }
+
+        var whereParts = new List<string>();
+        var parameters = new List<NpgsqlParameter>
+        {
+            new("query", query.Trim()),
+            new("topK", topK),
+        };
+        AppendSearchFilterPredicates(whereParts, parameters, gender, category, categoryId, color, size, minPrice, maxPrice, colors);
+        whereParts.Add("q.tsq_or IS NOT NULL");
+        whereParts.Add("pm.search_tsv @@ q.tsq_or");
+
+        var sql = $"""
+            WITH q AS (
+                SELECT
+                    plainto_tsquery('turkish', @query) AS tsq_and,
+                    to_tsquery(
+                        'turkish',
+                        NULLIF(replace(plainto_tsquery('turkish', @query)::text, ''' & ''', ''' | '''), '')
+                    ) AS tsq_or
+            )
+            SELECT
+                pm.model_group_id,
+                (
+                    ts_rank(pm.search_tsv, q.tsq_or, 32)
+                    + CASE WHEN pm.search_tsv @@ q.tsq_and THEN 1.0 ELSE 0.0 END
+                ) AS rank_score
+            FROM product_models pm, q
+            WHERE {string.Join(" AND ", whereParts)}
+            ORDER BY rank_score DESC
+            LIMIT @topK;
+            """;
+
+        var results = new List<(string, double)>(topK);
         var conn = await GetOpenConnectionAsync(cancellationToken);
         await using var cmd = new NpgsqlCommand(sql, conn);
         cmd.Parameters.AddRange(parameters.ToArray());
@@ -234,65 +353,8 @@ public class ProductRepository : IProductRepository
         while (await reader.ReadAsync(cancellationToken))
         {
             var mgid = reader.GetString(0);
-            var sim = reader.IsDBNull(1) ? 0.0 : reader.GetDouble(1);
-            allowed.Add(mgid);
-            if (ranked.Count < topK)
-            {
-                ranked.Add((mgid, sim));
-            }
-        }
-
-        return (allowed, ranked);
-    }
-
-    public async Task<IReadOnlyList<string>> SearchKeywordCandidatesAsync(
-        string query,
-        IReadOnlySet<string> allowedModelIds,
-        int topK,
-        CancellationToken cancellationToken = default)
-    {
-        if (allowedModelIds.Count == 0 || string.IsNullOrWhiteSpace(query))
-        {
-            return [];
-        }
-
-        var allowedArray = allowedModelIds.ToArray();
-        const string sql = @"
-            WITH q AS (
-                SELECT websearch_to_tsquery('turkish', @query) AS tsq
-            )
-            SELECT pm.model_group_id,
-                   ts_rank_cd(
-                       to_tsvector('turkish',
-                           COALESCE(pm.name, '') || ' ' ||
-                           COALESCE(pm.category_path, '') || ' ' ||
-                           COALESCE(pm.fabric, '') || ' ' ||
-                           COALESCE(pm.description, '')
-                       ),
-                       q.tsq
-                   ) AS rank_score
-            FROM product_models pm, q
-            WHERE pm.model_group_id = ANY(@allowed)
-              AND to_tsvector('turkish',
-                      COALESCE(pm.name, '') || ' ' ||
-                      COALESCE(pm.category_path, '') || ' ' ||
-                      COALESCE(pm.fabric, '') || ' ' ||
-                      COALESCE(pm.description, '')
-                  ) @@ q.tsq
-            ORDER BY rank_score DESC
-            LIMIT @topK;";
-
-        var results = new List<string>(topK);
-        var conn = await GetOpenConnectionAsync(cancellationToken);
-        await using var cmd = new NpgsqlCommand(sql, conn);
-        cmd.Parameters.AddWithValue("query", query.Trim());
-        cmd.Parameters.AddWithValue("allowed", allowedArray);
-        cmd.Parameters.AddWithValue("topK", topK);
-
-        await using var reader = await cmd.ExecuteReaderAsync(cancellationToken);
-        while (await reader.ReadAsync(cancellationToken))
-        {
-            results.Add(reader.GetString(0));
+            var rankScore = reader.IsDBNull(1) ? 0.0 : reader.GetDouble(1);
+            results.Add((mgid, rankScore));
         }
 
         return results;

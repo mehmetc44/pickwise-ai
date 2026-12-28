@@ -81,4 +81,12 @@ app.MapCategoryEndpoints();
 // Product Minimal API endpoints
 app.MapProductEndpoints();
 
+// Ensure idempotent search_tsv generated column and GIN/HNSW/B-Tree indexes exist
+using (var scope = app.Services.CreateScope())
+{
+    var db = scope.ServiceProvider.GetRequiredService<CatalogDbContext>();
+    var startupLogger = scope.ServiceProvider.GetRequiredService<ILogger<Program>>();
+    await SearchIndexInitializer.EnsureSearchIndexesAsync(db, startupLogger);
+}
+
 app.Run();

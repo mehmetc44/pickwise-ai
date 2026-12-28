@@ -26,8 +26,7 @@ public record SearchProductsQuery(
 
 public class SearchProductsQueryHandler : IRequestHandler<SearchProductsQuery, List<ProductDto>>
 {
-    private const int RrfK = 20;
-    private const int DefaultRerankTopN = 25;
+    private const int DefaultRerankTopN = 32;
 
     private readonly IProductRepository _productRepository;
     private readonly IRetrievalClient _retrievalClient;
@@ -53,9 +52,9 @@ public class SearchProductsQueryHandler : IRequestHandler<SearchProductsQuery, L
         var totalNeeded = offset + limit;
         var stage1Pool = Math.Max(rerankTopN * 2, Math.Max(totalNeeded * 2, 100));
 
-        // Stage 1: Query embedding + Hard SQL filters + pgvector cosine search
+        // Stage 1: Query embedding + Hard SQL filters + pgvector cosine search (LIMIT stage1Pool)
         var queryVector = await _retrievalClient.EmbedAsync(request.Query, cancellationToken);
-        var (allowedIds, vectorRanked) = await _productRepository.SearchVectorCandidatesAsync(
+        var vectorRanked = await _productRepository.SearchVectorCandidatesAsync(
             queryVector,
             stage1Pool,
             request.Gender,
@@ -68,60 +67,74 @@ public class SearchProductsQueryHandler : IRequestHandler<SearchProductsQuery, L
             colors: request.Colors,
             cancellationToken);
 
-        if (allowedIds.Count == 0)
+        // Stage 2: Indexed Turkish FTS (search_tsv + GIN) with direct SQL filters + Min-Max RSF
+        // Run sequentially because both methods share the scoped DbContext NpgsqlConnection.
+        var keywordRanked = await _productRepository.SearchKeywordCandidatesAsync(
+            request.Query,
+            stage1Pool,
+            request.Gender,
+            request.Category,
+            request.CategoryId,
+            request.Color,
+            request.Size,
+            request.MinPrice,
+            request.MaxPrice,
+            colors: request.Colors,
+            cancellationToken);
+
+        if (vectorRanked.Count == 0 && keywordRanked.Count == 0)
         {
             return [];
         }
 
-        // Stage 2: Turkish FTS / Keyword candidates + Weighted RRF (k = 20)
-        var keywordRanked = await _productRepository.SearchKeywordCandidatesAsync(
-            request.Query,
-            allowedIds,
-            stage1Pool,
-            cancellationToken);
-
-        var (wVec, wKw) = request.SearchMode.ToLowerInvariant() switch
+        var alpha = request.SearchMode.ToLowerInvariant() switch
         {
-            "exact" => (0.35, 0.65),
-            "semantic" => (0.80, 0.20),
-            _ => (0.50, 0.50)
+            "exact" => 0.35,
+            "semantic" => 0.75,
+            _ => 0.55
         };
+        var wKw = 1.0 - alpha;
 
-        var rrfScores = new Dictionary<string, double>();
-        var simMap = new Dictionary<string, double>();
-
-        for (var i = 0; i < vectorRanked.Count; i++)
+        var simMap = new Dictionary<string, double>(vectorRanked.Count);
+        foreach (var (mgid, sim) in vectorRanked)
         {
-            var (mgid, sim) = vectorRanked[i];
             simMap[mgid] = sim;
-            rrfScores[mgid] = rrfScores.GetValueOrDefault(mgid) + (wVec / (RrfK + i + 1));
         }
 
-        for (var i = 0; i < keywordRanked.Count; i++)
+        var vecNorm = NormalizeMinMax(vectorRanked);
+        var kwNorm = NormalizeMinMax(keywordRanked);
+
+        var candidateIds = new HashSet<string>(vecNorm.Keys, StringComparer.Ordinal);
+        candidateIds.UnionWith(kwNorm.Keys);
+
+        var fusionScores = new Dictionary<string, double>(candidateIds.Count, StringComparer.Ordinal);
+        foreach (var mgid in candidateIds)
         {
-            var mgid = keywordRanked[i];
-            rrfScores[mgid] = rrfScores.GetValueOrDefault(mgid) + (wKw / (RrfK + i + 1));
+            var v = vecNorm.GetValueOrDefault(mgid, 0.0);
+            var k = kwNorm.GetValueOrDefault(mgid, 0.0);
+            fusionScores[mgid] = alpha * v + wKw * k;
         }
 
-        var topRrfIds = rrfScores
+        var topFusionIds = fusionScores
             .OrderByDescending(kv => kv.Value)
+            .ThenBy(kv => kv.Key, StringComparer.Ordinal)
             .Take(Math.Max(rerankTopN, totalNeeded))
             .Select(kv => kv.Key)
             .ToList();
 
-        if (topRrfIds.Count == 0)
+        if (topFusionIds.Count == 0)
         {
             return [];
         }
 
-        var modelsMap = await _productRepository.GetModelsByIdsAsync(topRrfIds, cancellationToken);
-        var validIds = topRrfIds.Where(modelsMap.ContainsKey).ToList();
+        var modelsMap = await _productRepository.GetModelsByIdsAsync(topFusionIds, cancellationToken);
+        var validIds = topFusionIds.Where(modelsMap.ContainsKey).ToList();
         if (validIds.Count == 0 || offset >= validIds.Count)
         {
             return [];
         }
 
-        // Stage 3: Cross-Encoder Reranking on Top-N RRF candidates when offset == 0; fast RRF tail for subsequent pages
+        // Stage 3: Cross-Encoder Reranking on Top-N RSF candidates when offset == 0; fast RSF tail for subsequent pages
         if (request.UseReranker && offset == 0)
         {
             var rerankIds = validIds.Take(rerankTopN).ToList();
@@ -144,7 +157,7 @@ public class SearchProductsQueryHandler : IRequestHandler<SearchProductsQuery, L
                     preferredColor: request.Color,
                     preferredColors: request.Colors,
                     similarity: sim,
-                    rrfScore: rrfScores[mgid],
+                    rrfScore: fusionScores[mgid],
                     rerankScore: item.Score));
             }
 
@@ -159,7 +172,7 @@ public class SearchProductsQueryHandler : IRequestHandler<SearchProductsQuery, L
                     preferredColor: request.Color,
                     preferredColors: request.Colors,
                     similarity: sim,
-                    rrfScore: rrfScores[mgid]));
+                    rrfScore: fusionScores[mgid]));
             }
 
             return results.Take(limit).ToList();
@@ -175,9 +188,45 @@ public class SearchProductsQueryHandler : IRequestHandler<SearchProductsQuery, L
                     preferredColor: request.Color,
                     preferredColors: request.Colors,
                     similarity: sim,
-                    rrfScore: rrfScores[mgid]);
+                    rrfScore: fusionScores[mgid]);
             })
             .ToList();
+    }
+
+    private static Dictionary<string, double> NormalizeMinMax(
+        IReadOnlyList<(string ModelGroupId, double Score)> items)
+    {
+        var result = new Dictionary<string, double>(items.Count, StringComparer.Ordinal);
+        if (items.Count == 0)
+        {
+            return result;
+        }
+
+        var min = double.PositiveInfinity;
+        var max = double.NegativeInfinity;
+        for (var i = 0; i < items.Count; i++)
+        {
+            var score = items[i].Score;
+            if (score < min) min = score;
+            if (score > max) max = score;
+        }
+
+        var span = max - min;
+        for (var i = 0; i < items.Count; i++)
+        {
+            var (mgid, score) = items[i];
+            // Single/equal-score guard: avoid inflating a lone weak OR match to 1.0
+            var norm = span <= 1e-12
+                ? Math.Clamp(score, 0.0, 1.0)
+                : (score - min) / span;
+
+            if (!result.TryGetValue(mgid, out var existing) || norm > existing)
+            {
+                result[mgid] = norm;
+            }
+        }
+
+        return result;
     }
 }
 

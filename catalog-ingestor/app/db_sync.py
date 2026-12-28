@@ -105,6 +105,39 @@ def ensure_schema(conn: psycopg2.extensions.connection) -> None:
         cur.execute("CREATE INDEX IF NOT EXISTS idx_product_variants_model ON product_variants(model_group_id);")
         cur.execute("CREATE INDEX IF NOT EXISTS idx_product_variants_color ON product_variants(color);")
         cur.execute("CREATE INDEX IF NOT EXISTS idx_product_models_category ON product_models(category_path);")
+        cur.execute("ALTER TABLE product_models ADD COLUMN IF NOT EXISTS search_tsv tsvector;")
+        cur.execute("""
+            CREATE OR REPLACE FUNCTION product_models_search_tsv_trigger() RETURNS trigger AS $$
+            BEGIN
+                NEW.search_tsv :=
+                    setweight(to_tsvector('turkish', COALESCE(NEW.name, '')), 'A') ||
+                    setweight(to_tsvector('turkish', COALESCE(NEW.category_path, '') || ' ' || COALESCE(NEW.fabric, '')), 'B') ||
+                    setweight(jsonb_to_tsvector('turkish', COALESCE(NEW.attributes, '{}'::jsonb), '["string"]'), 'C') ||
+                    setweight(to_tsvector('turkish', COALESCE(NEW.description, '')), 'D');
+                RETURN NEW;
+            END
+            $$ LANGUAGE plpgsql;
+        """)
+        cur.execute("DROP TRIGGER IF EXISTS trg_product_models_search_tsv ON product_models;")
+        cur.execute("""
+            CREATE TRIGGER trg_product_models_search_tsv
+                BEFORE INSERT OR UPDATE OF name, category_path, fabric, attributes, description
+                ON product_models
+                FOR EACH ROW
+                EXECUTE FUNCTION product_models_search_tsv_trigger();
+        """)
+        cur.execute("""
+            UPDATE product_models
+            SET search_tsv =
+                setweight(to_tsvector('turkish', COALESCE(name, '')), 'A') ||
+                setweight(to_tsvector('turkish', COALESCE(category_path, '') || ' ' || COALESCE(fabric, '')), 'B') ||
+                setweight(jsonb_to_tsvector('turkish', COALESCE(attributes, '{}'::jsonb), '["string"]'), 'C') ||
+                setweight(to_tsvector('turkish', COALESCE(description, '')), 'D')
+            WHERE search_tsv IS NULL;
+        """)
+        cur.execute("CREATE INDEX IF NOT EXISTS idx_product_models_search_tsv ON product_models USING GIN (search_tsv);")
+        cur.execute("CREATE INDEX IF NOT EXISTS idx_product_models_gender ON product_models(gender);")
+        cur.execute("CREATE INDEX IF NOT EXISTS idx_product_variants_price ON product_variants(price);")
     conn.commit()
 
 
