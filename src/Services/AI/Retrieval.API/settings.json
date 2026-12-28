@@ -1,0 +1,18 @@
+{
+  "server": {
+    "port": 8000,
+    "device": "cuda"
+  },
+  "embedding": {
+    "model_id": "Trendyol/TY-ecomm-embed-multilingual-base-v1.2.0",
+    "model_dir": "../../../../models/embeddings",
+    "dtype": "float16",
+    "max_batch": 64
+  },
+  "reranker": {
+    "model_id": "Trendyol/TY-ecomm-asure-relevance",
+    "model_dir": "../../../../models/rerankers",
+    "max_length": 384,
+    "batch_size": 8
+  }
+}

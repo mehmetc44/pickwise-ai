@@ -1,0 +1,27 @@
+{
+  "server": {
+    "port": 8010
+  },
+  "services": {
+    "catalog_api_url": "http://localhost:5205",
+    "llm_gateway_url": "http://localhost:5290/v1"
+  },
+  "llm": {
+    "default_model": "fast",
+    "max_history_messages": 12
+  },
+  "search": {
+    "limit": 5,
+    "rerank_top_n": 32
+  },
+  "vision": {
+    "max_image_size": 768,
+    "jpeg_quality": 85
+  },
+  "langchain": {
+    "tracing_v2": true,
+    "project": "pickwise-assistant",
+    "endpoint": "https://eu.api.smith.langchain.com",
+    "api_key": ""
+  }
+}

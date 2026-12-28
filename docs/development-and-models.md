@@ -31,7 +31,7 @@ volumes:
   - `EmbedderService` runs in `float16` on CUDA; `RerankerService` intentionally loads in `float32` because the Trendyol ESCI Cross-Encoder classification head expects FP32 precision.
   - Both services catch `torch.cuda.OutOfMemoryError`, clear CUDA cache, and fall back to `cpu` automatically.
 - **CPU-Only Machines:**
-  - Set `RETRIEVAL_DEVICE=cpu` in `src/Services/AI/Retrieval.API/.env`. Note that if the Bi-Encoder produces `NaN` values on a given backend/dtype, switch `RETRIEVAL_EMBED_DTYPE=float32`.
+  - Set `"device": "cpu"` in `src/Services/AI/Retrieval.API/settings.json` (or override with `RETRIEVAL_DEVICE=cpu`). Note that if the Bi-Encoder produces `NaN` values on a given backend/dtype, switch `"embed_dtype": "float32"`.
 - **Offline / Local LLM Execution:**
   - If external keys (`OPENROUTER_API_KEY`, `DEEPSEEK_API_KEY`, `NVIDIA_API_KEY`) are omitted or providers rate-limit, `LLMGateway` automatically falls back to local **Ollama** (`http://localhost:11434/v1`) configured with `qwen3.5:4b` (`fast` / `reasoning`) and `qwen2.5vl:3b` (`vision`).
 
@@ -39,20 +39,22 @@ volumes:
 
 ## Environment Configuration Hierarchy
 
-### 1. Aspire Orchestrator (`src/Aspire/eShop.AppHost/.env`)
-`eShop.AppHost.csproj` copies `.env` to the build output directory (`PreserveNewest`) so `aspire run` works regardless of the working directory. It provides:
+### 1. Centralized Secrets (`src/Aspire/eShop.AppHost/.env`)
+The **only** `.env` file under `src/` lives in `src/Aspire/eShop.AppHost/.env` (template: `.env.example`). `eShop.AppHost.csproj` copies `.env` to the build output directory (`PreserveNewest`) so `aspire run` works regardless of working directory. It holds all secrets:
 - `ConnectionStrings__catalog-db` (passed to `catalog-api`)
 - `OPENROUTER_API_KEY`, `DEEPSEEK_API_KEY`, `NVIDIA_API_KEY` (passed to `llm-gateway`)
-- `LANGCHAIN_TRACING_V2`, `LANGCHAIN_API_KEY`, `LANGCHAIN_ENDPOINT`, `LANGCHAIN_PROJECT` (passed to `assistant-api` and `langgraph-studio`)
+- `LANGCHAIN_API_KEY` (passed to `assistant-api` and `langgraph-studio` when non-empty)
 
-### 2. Service-Level `.env` Files (Standalone Runs & Service Tuning)
-Each service also includes a `.env.example` template for running standalone or tuning service-specific options:
+When running `Catalog.API` or `Assistant.API` standalone outside Aspire, both automatically fall back to loading `src/Aspire/eShop.AppHost/.env` if the corresponding environment variables are not already set.
 
-| Service | Template Path | Key Settings |
+### 2. Service-Level JSON Configuration (Non-Secret Tuning)
+All non-secret hyperparameters, ports, URLs, and feature settings live in each service's tracked JSON file:
+
+| Service | Config File | Key Settings |
 | :--- | :--- | :--- |
-| `Catalog.API` | `src/Services/Catalog/Catalog.API/.env.example` | `ConnectionStrings__catalog-db` |
-| `Retrieval.API` | `src/Services/AI/Retrieval.API/.env.example` | `RETRIEVAL_PORT`, model IDs & directories, `RETRIEVAL_DEVICE`, dtype, batch sizes |
-| `Assistant.API` | `src/Services/AI/Assistant.API/.env.example` | `ASSISTANT_PORT`, `ASSISTANT_CATALOG_API_URL`, `ASSISTANT_LLM_GATEWAY_URL`, `ASSISTANT_DEFAULT_MODEL`, search limits, vision resize/quality settings, LangSmith keys |
+| `Catalog.API` | `src/Services/Catalog/Catalog.API/appsettings.json` | `Search`: `DefaultRerankTopN`, `MinCandidatesPerEngine`, `VectorWeight` (`Balanced`, `Exact`, `Semantic`) |
+| `Retrieval.API` | `src/Services/AI/Retrieval.API/settings.json` | `server` (`port`, `device`), `embedding` (`model_id`, `model_dir`, `dtype`, `max_batch`), `reranker` (`model_id`, `model_dir`, `max_length`, `batch_size`) |
+| `Assistant.API` | `src/Services/AI/Assistant.API/settings.json` | `server`, `services`, `llm`, `search`, `vision`, `langchain` (`tracing_v2`, `project`, `endpoint`; `api_key` stays `""` and comes from `.env`) |
 
 ---
 

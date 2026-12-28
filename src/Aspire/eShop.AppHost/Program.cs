@@ -40,10 +40,7 @@ var llmGateway = builder.AddProject("llm-gateway", "../../Gateways/LLMGateway/LL
 
 // Python AI Assistant Service (LangGraph Supervisor + SearchAgent — run via uv)
 var assistantDir = Path.GetFullPath(Path.Combine(builder.AppHostDirectory, "../../Services/AI/Assistant.API"));
-var langchainTracing = Environment.GetEnvironmentVariable("LANGCHAIN_TRACING_V2") ?? "false";
-var langchainApiKey = Environment.GetEnvironmentVariable("LANGCHAIN_API_KEY") ?? "";
-var langchainEndpoint = Environment.GetEnvironmentVariable("LANGCHAIN_ENDPOINT") ?? "https://api.smith.langchain.com";
-var langchainProject = Environment.GetEnvironmentVariable("LANGCHAIN_PROJECT") ?? "pickwise-assistant";
+var langchainApiKey = Environment.GetEnvironmentVariable("LANGCHAIN_API_KEY");
 
 var assistantApi = builder.AddExecutable(
         "assistant-api",
@@ -54,11 +51,11 @@ var assistantApi = builder.AddExecutable(
     .WithHttpEndpoint(targetPort: 8010, name: "http")
     .WithExternalHttpEndpoints()
     .WithEnvironment("ASSISTANT_CATALOG_API_URL", catalogApi.GetEndpoint("http"))
-    .WithEnvironment("ASSISTANT_LLM_GATEWAY_URL", ReferenceExpression.Create($"{llmGateway.GetEndpoint("http")}/v1"))
-    .WithEnvironment("LANGCHAIN_TRACING_V2", langchainTracing)
-    .WithEnvironment("LANGCHAIN_API_KEY", langchainApiKey)
-    .WithEnvironment("LANGCHAIN_ENDPOINT", langchainEndpoint)
-    .WithEnvironment("LANGCHAIN_PROJECT", langchainProject);
+    .WithEnvironment("ASSISTANT_LLM_GATEWAY_URL", ReferenceExpression.Create($"{llmGateway.GetEndpoint("http")}/v1"));
+if (!string.IsNullOrWhiteSpace(langchainApiKey))
+{
+    assistantApi.WithEnvironment("LANGCHAIN_API_KEY", langchainApiKey);
+}
 
 var langgraphStudio = builder.AddExecutable(
         "langgraph-studio",
@@ -69,11 +66,11 @@ var langgraphStudio = builder.AddExecutable(
     .WithHttpEndpoint(targetPort: 2024, name: "http")
     .WithExternalHttpEndpoints()
     .WithEnvironment("ASSISTANT_CATALOG_API_URL", catalogApi.GetEndpoint("http"))
-    .WithEnvironment("ASSISTANT_LLM_GATEWAY_URL", ReferenceExpression.Create($"{llmGateway.GetEndpoint("http")}/v1"))
-    .WithEnvironment("LANGCHAIN_TRACING_V2", langchainTracing)
-    .WithEnvironment("LANGCHAIN_API_KEY", langchainApiKey)
-    .WithEnvironment("LANGCHAIN_ENDPOINT", langchainEndpoint)
-    .WithEnvironment("LANGCHAIN_PROJECT", langchainProject);
+    .WithEnvironment("ASSISTANT_LLM_GATEWAY_URL", ReferenceExpression.Create($"{llmGateway.GetEndpoint("http")}/v1"));
+if (!string.IsNullOrWhiteSpace(langchainApiKey))
+{
+    langgraphStudio.WithEnvironment("LANGCHAIN_API_KEY", langchainApiKey);
+}
 
 catalogApi.WithReference(retrievalApi.GetEndpoint("http"));
 

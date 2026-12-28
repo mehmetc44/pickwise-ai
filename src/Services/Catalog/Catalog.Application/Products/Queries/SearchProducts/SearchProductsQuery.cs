@@ -24,19 +24,34 @@ public record SearchProductsQuery(
     List<string>? Colors = null
 ) : IRequest<List<ProductDto>>;
 
+public sealed class VectorWeightConfig
+{
+    public double Balanced { get; init; }
+    public double Exact { get; init; }
+    public double Semantic { get; init; }
+}
+
+public sealed class SearchConfig
+{
+    public int DefaultRerankTopN { get; init; }
+    public int MinCandidatesPerEngine { get; init; }
+    public VectorWeightConfig VectorWeight { get; init; } = null!;
+}
+
 public class SearchProductsQueryHandler : IRequestHandler<SearchProductsQuery, List<ProductDto>>
 {
-    private const int DefaultRerankTopN = 32;
-
     private readonly IProductRepository _productRepository;
     private readonly IRetrievalClient _retrievalClient;
+    private readonly SearchConfig _searchConfig;
 
     public SearchProductsQueryHandler(
         IProductRepository productRepository,
-        IRetrievalClient retrievalClient)
+        IRetrievalClient retrievalClient,
+        SearchConfig searchConfig)
     {
         _productRepository = productRepository;
         _retrievalClient = retrievalClient;
+        _searchConfig = searchConfig;
     }
 
     public async Task<List<ProductDto>> Handle(SearchProductsQuery request, CancellationToken cancellationToken)
@@ -48,15 +63,17 @@ public class SearchProductsQueryHandler : IRequestHandler<SearchProductsQuery, L
 
         var limit = Math.Clamp(request.Limit, 1, 100);
         var offset = Math.Max(0, request.Offset);
-        var rerankTopN = Math.Clamp(request.RerankTopN ?? DefaultRerankTopN, 1, 100);
+        var defaultRerankTopN = Math.Clamp(_searchConfig.DefaultRerankTopN, 1, 100);
+        var rerankTopN = Math.Clamp(request.RerankTopN ?? defaultRerankTopN, 1, 100);
+        var minCandidates = Math.Max(1, _searchConfig.MinCandidatesPerEngine);
         var totalNeeded = offset + limit;
-        var stage1Pool = Math.Max(rerankTopN * 2, Math.Max(totalNeeded * 2, 100));
+        var candidatePool = Math.Max(rerankTopN * 2, Math.Max(totalNeeded * 2, minCandidates));
 
-        // Stage 1: Query embedding + Hard SQL filters + pgvector cosine search (LIMIT stage1Pool)
+        // Query embedding + Hard SQL filters + pgvector cosine search (LIMIT candidatePool)
         var queryVector = await _retrievalClient.EmbedAsync(request.Query, cancellationToken);
         var vectorRanked = await _productRepository.SearchVectorCandidatesAsync(
             queryVector,
-            stage1Pool,
+            candidatePool,
             request.Gender,
             request.Category,
             request.CategoryId,
@@ -67,11 +84,11 @@ public class SearchProductsQueryHandler : IRequestHandler<SearchProductsQuery, L
             colors: request.Colors,
             cancellationToken);
 
-        // Stage 2: Indexed Turkish FTS (search_tsv + GIN) with direct SQL filters + Min-Max RSF
+        // Indexed Turkish FTS (search_tsv + GIN) with direct SQL filters + Min-Max RSF
         // Run sequentially because both methods share the scoped DbContext NpgsqlConnection.
         var keywordRanked = await _productRepository.SearchKeywordCandidatesAsync(
             request.Query,
-            stage1Pool,
+            candidatePool,
             request.Gender,
             request.Category,
             request.CategoryId,
@@ -87,12 +104,15 @@ public class SearchProductsQueryHandler : IRequestHandler<SearchProductsQuery, L
             return [];
         }
 
-        var alpha = request.SearchMode.ToLowerInvariant() switch
-        {
-            "exact" => 0.35,
-            "semantic" => 0.75,
-            _ => 0.55
-        };
+        var alpha = Math.Clamp(
+            request.SearchMode.ToLowerInvariant() switch
+            {
+                "exact" => _searchConfig.VectorWeight.Exact,
+                "semantic" => _searchConfig.VectorWeight.Semantic,
+                _ => _searchConfig.VectorWeight.Balanced
+            },
+            0.0,
+            1.0);
         var wKw = 1.0 - alpha;
 
         var simMap = new Dictionary<string, double>(vectorRanked.Count);
