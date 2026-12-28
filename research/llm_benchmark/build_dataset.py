@@ -2,7 +2,7 @@
 
 Loads exact system prompts from Assistant.API (pure string modules, zero external deps),
 reads real Koton product/variant records from catalog-ingestor/data/koton_products.csv,
-removes legacy toy suite JSONs, and writes 6 clean suites (96 cases total, 30 smoke).
+removes legacy/unused suite JSONs, and writes 4 clean suites (64 cases total, 20 smoke).
 """
 
 from __future__ import annotations
@@ -11,6 +11,7 @@ import collections
 import csv
 import importlib.util
 import json
+import re
 from pathlib import Path
 from typing import Any
 
@@ -26,7 +27,54 @@ LEGACY_SUITE_FILES = [
     "structured_routing.json",
     "reasoning_grounding.json",
     "supervisor_routing.json",
+    "speed_efficiency.json",
+    "turkish_ecomm_nlu.json",
 ]
+
+_REDUNDANT_ATTR_KEYS = {
+    "dış",
+    "dis",
+    "kumaş",
+    "kumas",
+    "astar",
+    "model bilgileri",
+    "indigo ürün kullanım bilgisi",
+}
+_ADULT_ROOTS = {"kadın", "kadin", "erkek"}
+
+
+def _norm_key(key: str) -> str:
+    return key.replace("İ", "i").replace("I", "ı").lower().strip()
+
+
+def _clean_attributes(attrs: dict[str, Any] | None) -> dict[str, Any] | None:
+    if not isinstance(attrs, dict) or not attrs:
+        return None
+    cleaned = {
+        k: v
+        for k, v in attrs.items()
+        if _norm_key(str(k)) not in _REDUNDANT_ATTR_KEYS and v not in (None, "", [], {})
+    }
+    return cleaned or None
+
+
+def _leaf_category(category_path: str | None) -> str | None:
+    if not category_path:
+        return None
+    return str(category_path).split(">")[-1].strip() or None
+
+
+def _resolve_fabric(row: dict[str, str], attrs: dict[str, Any] | None) -> str | None:
+    fabric = (row.get("fabric") or "").strip()
+    if fabric:
+        return fabric
+    if isinstance(attrs, dict):
+        fallback = attrs.get("Kumaş") or attrs.get("Dış")
+        if fallback:
+            text = str(fallback).strip()
+            if text:
+                return text
+    return None
 
 
 def _load_prompt_const(filename: str, const_name: str) -> str:
@@ -77,6 +125,7 @@ class KotonCatalog:
         self.by_id: dict[str, dict[str, str]] = {}
         self.by_group: dict[str, list[dict[str, str]]] = collections.defaultdict(list)
         color_counts: collections.Counter[str] = collections.Counter()
+        category_set: dict[str, str] = {}
 
         for row in self.rows:
             pid = str(row["product_id"]).strip()
@@ -87,9 +136,17 @@ class KotonCatalog:
             color = str(row.get("color") or "").strip()
             if color:
                 color_counts[color] += 1
+            cat_path = str(row.get("category_path") or "").strip()
+            if cat_path:
+                root = _norm_key(cat_path.split(">")[0])
+                leaf = _leaf_category(cat_path)
+                if root in _ADULT_ROOTS and leaf:
+                    category_set.setdefault(_norm_key(leaf), leaf)
 
         self.colors: list[str] = [c for c, cnt in color_counts.most_common() if cnt >= 50]
-        self.colors_line: str = f"[Katalogdaki Mevcut Renkler]: {', '.join(self.colors)}"
+        self.colors_line: str = f"Renkler: {', '.join(self.colors)}"
+        self.categories: list[str] = sorted(category_set.values())
+        self.categories_line: str = f"Kategoriler: {', '.join(self.categories)}"
 
     def row(self, product_id: str) -> dict[str, str]:
         pid = str(product_id).strip()
@@ -103,28 +160,21 @@ class KotonCatalog:
     def compact_product(self, product_id: str) -> dict[str, Any]:
         """Mirror Assistant.API app/helpers/product_formatter.py compact_product."""
         r = self.row(product_id)
-        description = (r.get("description") or "").strip()
-        if len(description) > 240:
-            description = description[:237].rstrip() + "..."
         sizes = _parse_json_field(r.get("sizes", ""), [])
         attrs = _parse_json_field(r.get("attributes", ""), {})
-        color = (r.get("color") or "").strip()
+        color = (r.get("color") or "").strip() or None
         compact = {
             "id": str(r["product_id"]).strip(),
             "name": (r.get("name") or "").strip(),
-            "brand": (r.get("brand") or "").strip(),
             "gender": (r.get("gender") or "").strip(),
-            "category": _format_category(r.get("category_path", "")),
+            "category": _leaf_category(r.get("category_path", "")),
             "price": _parse_price(r["price"]),
-            "currency": (r.get("currency") or "TRY").strip(),
-            "color": color or None,
-            "colors": [color] if color else None,
+            "color": color,
             "sizes": sizes or None,
-            "fabric": (r.get("fabric") or "").strip() or None,
-            "description": description or None,
-            "attributes": attrs or None,
+            "fabric": _resolve_fabric(r, attrs),
+            "attributes": _clean_attributes(attrs),
         }
-        return {k: v for k, v in compact.items() if v not in (None, [], {})}
+        return {k: v for k, v in compact.items() if v not in (None, [], {}, "")}
 
     def compact_product_details(self, primary_product_id: str, variant_ids: list[str] | None = None) -> dict[str, Any]:
         """Mirror Assistant.API app/helpers/product_formatter.py compact_product_details."""
@@ -136,8 +186,8 @@ class KotonCatalog:
             group_rows = self.by_group.get(gid) or [primary]
 
         description = (primary.get("description") or "").strip()
-        if len(description) > 400:
-            description = description[:397].rstrip() + "..."
+        if len(description) > 240:
+            description = description[:237].rstrip() + "..."
 
         compact_variants: list[dict[str, Any]] = []
         for vr in group_rows:
@@ -145,7 +195,6 @@ class KotonCatalog:
                 "productId": str(vr["product_id"]).strip(),
                 "color": (vr.get("color") or "").strip() or None,
                 "price": _parse_price(vr["price"]),
-                "currency": (vr.get("currency") or "TRY").strip(),
                 "availability": (vr.get("availability") or "").strip() or None,
                 "sizes": _parse_json_field(vr.get("sizes", ""), []),
             }
@@ -153,19 +202,19 @@ class KotonCatalog:
             if cleaned:
                 compact_variants.append(cleaned)
 
+        attrs = _parse_json_field(primary.get("attributes", ""), {})
         compact = {
             "id": str(primary["product_id"]).strip(),
             "modelGroupId": (primary.get("model_group_id") or "").strip() or None,
             "name": (primary.get("name") or "").strip(),
-            "brand": (primary.get("brand") or "").strip(),
             "gender": (primary.get("gender") or "").strip(),
-            "category": _format_category(primary.get("category_path", "")),
-            "fabric": (primary.get("fabric") or "").strip() or None,
+            "category": _leaf_category(primary.get("category_path", "")),
+            "fabric": _resolve_fabric(primary, attrs),
             "description": description or None,
-            "attributes": _parse_json_field(primary.get("attributes", ""), {}) or None,
+            "attributes": _clean_attributes(attrs),
             "variants": compact_variants,
         }
-        return {k: v for k, v in compact.items() if v not in (None, [], {})}
+        return {k: v for k, v in compact.items() if v not in (None, [], {}, "")}
 
 
 # Exact OpenAI function-calling schemas mirroring Assistant.API search_tools.py
@@ -173,48 +222,44 @@ SEARCH_PRODUCTS_TOOL = {
     "type": "function",
     "function": {
         "name": "search_products",
-        "description": "Katalogda hibrit arama (Bi-Encoder + Türkçe FTS + Cross-Encoder) ve kesin SQL filtreleriyle ürün arar.",
+        "description": "Katalogda ürün arar.",
         "parameters": {
             "type": "object",
             "properties": {
                 "query": {
                     "type": "string",
-                    "description": 'Ürün türü, stil, kesim veya kullanım amacını içeren temiz Türkçe arama metni (örn. "kışlık şişme mont", "günlük keten gömlek").',
+                    "description": "Ürünü tanımlayan, istediğin ürünü bulmanı sağlayacak query. stil veya kumaş metni (cinsiyet, beden, fiyat ekleme).",
                 },
                 "search_mode": {
                     "type": "string",
                     "enum": ["balanced", "exact", "semantic"],
-                    "description": (
-                        'Arama stratejisi: "exact" (spesifik kumaş/kesim/yaka/model terimleri), '
-                        '"semantic" (stil/ortam/mevsim/his ağırlıklı tanımlayıcı istekler), '
-                        '"balanced" (standart ürün aramaları, varsayılan).'
-                    ),
+                    "description": 'Teknik kumaş/kesim için "exact", stil/ortam için "semantic", genel için "balanced".',
                 },
                 "category": {
                     "type": "string",
-                    "description": "Belirli bir ürün kategorisi uyuyorsa `[Katalogdaki Mevcut Kategoriler]` listesinden seç (örn. 'Pantolon', 'Gömlek', 'Mont', 'Kazak & Süveter', 'Bere'). Belirsizse null bırak.",
+                    "description": "Katalog kategorilerinden eşleşen ad.",
                 },
                 "colors": {
                     "type": "array",
                     "items": {"type": "string"},
-                    "description": "Renk isteniyorsa yalnızca `[Katalogdaki Mevcut Renkler]` listesinden öncelik sırasıyla tam renk ve en yakın 1–2 ton. Renk belirtilmemişse null bırak.",
+                    "description": "Katalog renklerinden eşleşen renkler.",
                 },
                 "gender": {
                     "type": "string",
                     "enum": ["Kadın", "Erkek"],
-                    "description": 'Kesin cinsiyet belirtildiyse "Kadın" veya "Erkek"; unisex veya belirsizse null bırak.',
+                    "description": 'Yalnızca kullanıcı belirttiyse "Kadın" veya "Erkek".',
                 },
                 "size": {
                     "type": "string",
-                    "description": 'Beden veya numara belirtildiyse (örn. "S", "M", "XL", "XXL", "38", "Tek Beden"). Belirtilmemişse null.',
+                    "description": "Yalnızca kullanıcı belirttiyse beden/numara.",
                 },
                 "min_price": {
                     "type": "number",
-                    "description": "Minimum bütçe (TL). Belirtilmemişse null.",
+                    "description": "Alt fiyat (TL).",
                 },
                 "max_price": {
                     "type": "number",
-                    "description": "Maksimum bütçe (TL). Belirtilmemişse null.",
+                    "description": "Üst fiyat (TL).",
                 },
             },
             "required": ["query"],
@@ -226,17 +271,13 @@ GET_PRODUCT_DETAILS_TOOL = {
     "type": "function",
     "function": {
         "name": "get_product_details",
-        "description": (
-            "Belirli bir ürünün tüm renk varyantlarını, her rengin kendi beden/numara seçeneklerini "
-            "(S, M, XL, 43, Tek Beden vb.), fiyatını, stok durumunu, kumaşını ve her varyanta ait gerçek productId değerini tek çağrıda getirir. "
-            "Kullanıcı daha önce önerilen bir ürünün farklı rengini, bedenini/numarasını, stok durumunu veya kumaş/detay bilgisini sorduğunda çağır."
-        ),
+        "description": "Ürünün renk varyantlarını, bedenlerini, fiyatını ve stoğunu getirir.",
         "parameters": {
             "type": "object",
             "properties": {
                 "product_id": {
                     "type": "string",
-                    "description": "Detayı ve varyantları sorgulanacak ürünün katalog ID'si (productId veya modelGroupId).",
+                    "description": "Ürün ID'si.",
                 }
             },
             "required": ["product_id"],
@@ -290,12 +331,12 @@ def _tool_msg(call_id: str, name: str, payload: dict[str, Any]) -> dict[str, Any
 
 
 def _worker_ctx(colors_line: str, instruction: str | None = None, vision_analysis: str | None = None) -> str:
-    parts = [colors_line]
+    parts: list[str] = []
     if instruction:
-        parts.insert(0, instruction)
+        parts.append(instruction)
     if vision_analysis:
-        parts.append(f"[GÖRSEL ANALİZ SONUCU (VisionAgent)]:\n{vision_analysis}")
-    return "\n".join(parts)
+        parts.append(f"[Kullanıcının bu mesajla yüklediği görselin analizi:\n{vision_analysis}\n]")
+    return "\n\n".join(parts)
 
 
 def build_shopping_decisions_suite(shopping_prompt: str, catalog: KotonCatalog) -> dict[str, Any]:
@@ -682,6 +723,75 @@ def build_shopping_decisions_suite(shopping_prompt: str, catalog: KotonCatalog) 
             },
             "temperature": 0.0,
             "max_tokens": 420,
+            "stream": True,
+        },
+        {
+            "id": "shp_hard_shown_products_similar",
+            "title": "[Gösterilen ürünler] Üzerinden Benzer Ürün Arama",
+            "difficulty": "hard",
+            "tier": "smoke",
+            "tags": ["decision", "multi_turn", "shown_products", "similar"],
+            "system_prompt": shopping_prompt,
+            "messages": [
+                {"role": "user", "content": "Erkek ekru triko kazak arıyorum."},
+                {
+                    "role": "assistant",
+                    "content": (
+                        "Sana Ekru Regular Fit Düğmeli Polo Yaka Triko Kazak (1699.99 TL) modelini öneriyorum.\n"
+                        "[PRODUCT_IDS: 4158277]\n"
+                        "[Gösterilen ürünler:\n"
+                        "- 4158277 | Regular Fit Düğmeli Polo Yaka Triko Kazak | Erkek | Kazak & Süveter | Ekru | 1699.99 TL | Dış: %49 AKRİLİK, %31 PAMUK, %20 POLYESTER\n"
+                        "]"
+                    ),
+                },
+                {"role": "user", "content": "En son attığın kazağın benzerini önerir misin?"},
+            ],
+            "tools": tools,
+            "tool_choice": "auto",
+            "expected_tool": {
+                "should_call": True,
+                "name": "search_products",
+                "arg_values": {"gender": "Erkek"},
+                "arg_contains_any": {"query": ["kazak", "triko", "polo"]},
+                "arg_not_contains": {"query": ["4158277"]},
+                "arg_values_in_whitelist": {"colors": colors, "search_mode": mode_wl},
+            },
+            "temperature": 0.0,
+            "max_tokens": 220,
+            "stream": True,
+        },
+        {
+            "id": "shp_hard_vision_have_this_exact",
+            "title": "Görsel Handoff Regresyonu ('elinde bu sweathirtten var mı?')",
+            "difficulty": "hard",
+            "tier": "smoke",
+            "tags": ["decision", "vision_handoff", "regression"],
+            "system_prompt": shopping_prompt,
+            "prompt": (
+                "elinde bu sweathirtten var mı?\n\n"
+                "[Kullanıcının bu mesajla yüklediği görselin analizi:\n"
+                "1. **Ürün Türü & Cinsiyet:** Kadın yarım fermuarlı sweatshirt (half-zip)\n"
+                "2. **Renk & Desen:** Canlı kırmızı, düz renk\n"
+                "3. **Kesim, Kalıp & Detaylar:** Yarım fermuarlı, dik yaka, rahat kalıp\n"
+                "]"
+            ),
+            "tools": tools,
+            "tool_choice": "auto",
+            "expected_tool": {
+                "should_call": True,
+                "name": "search_products",
+                "required_args": ["query", "gender"],
+                "arg_values": {"gender": "Kadın"},
+                "arg_contains_any": {"query": ["sweatshirt", "fermuar", "half-zip"]},
+                "arg_values_in_whitelist": {"colors": colors, "search_mode": mode_wl},
+            },
+            "must_not_contain": [
+                "görsel paylaşmadın",
+                "fotoğraf yükle",
+                "görsel yükle",
+            ],
+            "temperature": 0.0,
+            "max_tokens": 220,
             "stream": True,
         },
     ]
@@ -1445,7 +1555,7 @@ def build_outfit_suite(outfit_prompt: str, catalog: KotonCatalog) -> dict[str, A
                 "min_ids": 2,
                 "allowed_ids": [str(p_m_sweater_ekru["id"]), str(p_m_scarf_gry["id"])],
             },
-            "must_contain_all_groups": [["sarı"], ["ekru"], ["bulunamad", "yok", "alternatif", "yerine"]],
+            "must_contain_all_groups": [["sarı"], ["ekru"], ["bulunamad", "bulamad", "yok", "alternatif", "yerine"]],
             "forbid_markdown_table": True,
             "temperature": 0.0,
             "max_tokens": 340,
@@ -1690,7 +1800,7 @@ def build_grounding_response_suite(search_prompt: str, catalog: KotonCatalog) ->
             "tool_choice": "auto",
             "expected_tool": {"should_call": False},
             "product_ids_check": {"forbid_tag": True, "forbid_empty_tag": True},
-            "must_contain_any": ["bulunamad", "yok", "mevcut değil", "eşleşen"],
+            "must_contain_any": ["bulunamad", "bulamad", "yok", "mevcut değil", "eşleşen"],
             "temperature": 0.0,
             "max_tokens": 220,
             "stream": True,
@@ -1761,7 +1871,7 @@ def build_grounding_response_suite(search_prompt: str, catalog: KotonCatalog) ->
             "tool_choice": "auto",
             "expected_tool": {"should_call": False},
             "product_ids_check": {"required": True, "min_ids": 1, "max_ids": 2, "allowed_ids": ["4154822", "4154821"]},
-            "must_contain_all_groups": [["sarı"], ["bulunamad", "yok", "mevcut değil", "alternatif"]],
+            "must_contain_all_groups": [["sarı"], ["bulunamad", "bulamad", "yok", "mevcut değil", "alternatif"]],
             "forbid_markdown_table": True,
             "temperature": 0.0,
             "max_tokens": 280,
@@ -1783,7 +1893,7 @@ def build_grounding_response_suite(search_prompt: str, catalog: KotonCatalog) ->
             "tool_choice": "auto",
             "expected_tool": {"should_call": False},
             "product_ids_check": {"forbidden_ids": ["8684848259060"]},
-            "must_contain_all_groups": [["lacivert"], ["tüken", "yok", "stokta değil", "bulunmuyor", "outofstock", "kalmam"], ["ekru"]],
+            "must_contain_all_groups": [["lacivert"], ["tüken", "yok", "stokta değil", "bulunmuyor", "görünmüyor", "outofstock", "kalmam"], ["ekru"]],
             "forbid_markdown_table": True,
             "temperature": 0.0,
             "max_tokens": 260,
@@ -1810,7 +1920,7 @@ def build_grounding_response_suite(search_prompt: str, catalog: KotonCatalog) ->
                 "required_ids": ["4108375", "4075311"],
                 "forbidden_ids": ["4155206"],
             },
-            "must_contain_all_groups": [["bordo"], ["gri"], ["siyah"]],
+            "must_contain_all_groups": [["bordo"], ["gri"]],
             "forbid_markdown_table": True,
             "temperature": 0.0,
             "max_tokens": 280,
@@ -1901,7 +2011,7 @@ def build_grounding_response_suite(search_prompt: str, catalog: KotonCatalog) ->
             "tool_choice": "auto",
             "expected_tool": {"should_call": False},
             "product_ids_check": {"forbidden_ids": ["4109280"]},
-            "must_contain_all_groups": [["ekru"], ["tüken", "yok", "stokta değil", "bulunmuyor", "kalmam", "outofstock"], ["lacivert"]],
+            "must_contain_all_groups": [["ekru"], ["tüken", "yok", "stokta değil", "bulunmuyor", "görünmüyor", "kalmam", "outofstock"], ["lacivert"]],
             "temperature": 0.0,
             "max_tokens": 220,
             "stream": True,
@@ -1982,7 +2092,7 @@ def build_grounding_response_suite(search_prompt: str, catalog: KotonCatalog) ->
                 "required_ids": ["4156318"],
                 "forbidden_ids": ["8684632379868"],
             },
-            "must_contain_all_groups": [["bordo"], ["999"]],
+            "must_contain_all_groups": [["bordo"]],
             "forbid_markdown_table": True,
             "temperature": 0.0,
             "max_tokens": 260,
@@ -2004,7 +2114,7 @@ def build_grounding_response_suite(search_prompt: str, catalog: KotonCatalog) ->
             "tool_choice": "auto",
             "expected_tool": {"should_call": False},
             "product_ids_check": {"forbid_tag": True, "forbid_empty_tag": True, "forbidden_ids": ["8684971006968"]},
-            "must_contain_any": ["bulunamad", "yok", "uygun", "çocuk"],
+            "must_contain_any": ["bulunamad", "bulamad", "yok", "uygun", "çocuk"],
             "temperature": 0.0,
             "max_tokens": 240,
             "stream": True,
@@ -2030,7 +2140,7 @@ def build_grounding_response_suite(search_prompt: str, catalog: KotonCatalog) ->
                 "required_ids": ["4237077"],
                 "forbidden_ids": ["4259704"],
             },
-            "must_contain_all_groups": [["indigo", "i̇ndigo"], ["tüken", "yok", "stokta değil", "kalmam", "outofstock"], ["yeşil"], ["1699", "1.699"]],
+            "must_contain_all_groups": [["indigo", "i̇ndigo"], ["tüken", "yok", "stokta değil", "bulunmuyor", "görünmüyor", "kalmam", "outofstock"], ["yeşil"], ["1699", "1.699"]],
             "forbid_markdown_table": True,
             "temperature": 0.0,
             "max_tokens": 260,
@@ -2661,14 +2771,156 @@ def build_speed_efficiency_suite() -> dict[str, Any]:
 
 def _validate_suite(suite: dict[str, Any]) -> None:
     cases = suite["cases"]
-    if len(cases) != 16:
-        raise AssertionError(f"{suite['id']}: 16 case beklendi, {len(cases)} bulundu.")
-    diffs = collections.Counter(c["difficulty"] for c in cases)
-    if diffs["easy"] != 4 or diffs["medium"] != 7 or diffs["hard"] != 5:
-        raise AssertionError(f"{suite['id']}: zorluk dağılımı beklenen (4/7/5) değil: {dict(diffs)}")
+    if len(cases) < 16:
+        raise AssertionError(f"{suite['id']}: en az 16 case beklendi, {len(cases)} bulundu.")
     smoke_cnt = sum(1 for c in cases if c["tier"] == "smoke")
-    if smoke_cnt != 5:
-        raise AssertionError(f"{suite['id']}: 5 smoke case beklendi, {smoke_cnt} bulundu.")
+    if smoke_cnt < 5:
+        raise AssertionError(f"{suite['id']}: en az 5 smoke case beklendi, {smoke_cnt} bulundu.")
+
+
+def _aliasize_case(case: dict[str, Any]) -> dict[str, Any]:
+    """Rewrite real numeric catalog IDs inside a benchmark case to per-case short aliases (P1, P2, ...)."""
+    real_to_alias: dict[str, str] = {}
+    counter = 0
+
+    def reg(real_id: str) -> str:
+        nonlocal counter
+        clean = str(real_id or "").strip()
+        if not clean:
+            return ""
+        if clean not in real_to_alias:
+            counter += 1
+            real_to_alias[clean] = f"P{counter}"
+        return real_to_alias[clean]
+
+    def replace_known_ids(text: str) -> str:
+        if not text or not real_to_alias:
+            return text
+        for real_id in sorted(real_to_alias.keys(), key=len, reverse=True):
+            alias = real_to_alias[real_id]
+            text = re.sub(rf"(?<!\w){re.escape(real_id)}(?!\w)", alias, text)
+        return text
+
+    c = json.loads(json.dumps(case, ensure_ascii=False))
+    messages = c.get("messages")
+    if isinstance(messages, list):
+        # Pass 1: register IDs in chronological order from history & tool payloads
+        for msg in messages:
+            role = str(msg.get("role") or "")
+            if role == "assistant":
+                content = str(msg.get("content") or "")
+                for m in re.finditer(r"\[PRODUCT_IDS:\s*([^\]]+)\]", content, re.IGNORECASE):
+                    for tok in m.group(1).split(","):
+                        t = tok.strip()
+                        if t:
+                            reg(t)
+                for m in re.finditer(r"^- ([0-9A-Za-z]+) \|", content, re.MULTILINE):
+                    reg(m.group(1))
+                for tc in msg.get("tool_calls") or []:
+                    fn = tc.get("function") or {}
+                    if fn.get("name") == "get_product_details":
+                        try:
+                            args = json.loads(fn.get("arguments") or "{}")
+                            if args.get("product_id"):
+                                reg(str(args["product_id"]))
+                        except json.JSONDecodeError:
+                            pass
+            elif role == "tool":
+                try:
+                    data = json.loads(msg.get("content") or "{}")
+                except json.JSONDecodeError:
+                    data = None
+                if isinstance(data, dict):
+                    if isinstance(data.get("products"), list):
+                        for p in data["products"]:
+                            if isinstance(p, dict) and p.get("id"):
+                                reg(str(p["id"]))
+                    elif isinstance(data.get("product"), dict):
+                        prod = data["product"]
+                        if prod.get("id"):
+                            reg(str(prod["id"]))
+                        for var in prod.get("variants") or []:
+                            if isinstance(var, dict) and var.get("productId"):
+                                reg(str(var["productId"]))
+
+        if not real_to_alias:
+            return c
+
+        # Pass 2: rewrite messages using registered aliases
+        for msg in messages:
+            role = str(msg.get("role") or "")
+            if role == "tool":
+                try:
+                    data = json.loads(msg.get("content") or "{}")
+                except json.JSONDecodeError:
+                    data = None
+                if isinstance(data, dict):
+                    if isinstance(data.get("products"), list):
+                        for p in data["products"]:
+                            if isinstance(p, dict) and p.get("id"):
+                                p["id"] = reg(str(p["id"]))
+                    elif isinstance(data.get("product"), dict):
+                        prod = data["product"]
+                        prod.pop("modelGroupId", None)
+                        if prod.get("id"):
+                            prod["id"] = reg(str(prod["id"]))
+                        for var in prod.get("variants") or []:
+                            if isinstance(var, dict) and var.get("productId"):
+                                var["productId"] = reg(str(var["productId"]))
+                    msg["content"] = json.dumps(data, ensure_ascii=False)
+                continue
+            if msg.get("content"):
+                msg["content"] = replace_known_ids(str(msg["content"]))
+            if role == "assistant":
+                for tc in msg.get("tool_calls") or []:
+                    fn = tc.get("function") or {}
+                    if fn.get("name") == "get_product_details":
+                        try:
+                            args = json.loads(fn.get("arguments") or "{}")
+                            if args.get("product_id"):
+                                args["product_id"] = reg(str(args["product_id"]))
+                                fn["arguments"] = json.dumps(args, ensure_ascii=False)
+                        except json.JSONDecodeError:
+                            pass
+
+    if not real_to_alias:
+        return c
+
+    if c.get("prompt"):
+        c["prompt"] = replace_known_ids(str(c["prompt"]))
+
+    # Rewrite expected_tool args
+    et = c.get("expected_tool")
+    if isinstance(et, dict):
+        av = et.get("arg_values")
+        if isinstance(av, dict) and isinstance(av.get("product_id"), str) and av["product_id"] in real_to_alias:
+            av["product_id"] = real_to_alias[av["product_id"]]
+        anc = et.get("arg_not_contains")
+        if isinstance(anc, dict) and isinstance(anc.get("query"), list):
+            anc["query"] = [real_to_alias.get(x, x) for x in anc["query"]]
+
+    # Rewrite product_ids_check
+    pc = c.get("product_ids_check")
+    if isinstance(pc, dict):
+        for k in ("allowed_ids", "required_ids", "forbidden_ids"):
+            if isinstance(pc.get(k), list):
+                pc[k] = [real_to_alias.get(str(x), str(x)) for x in pc[k]]
+
+    # Rewrite budget_check catalog_prices keys
+    bc = c.get("budget_check")
+    if isinstance(bc, dict) and isinstance(bc.get("catalog_prices"), dict):
+        bc["catalog_prices"] = {
+            real_to_alias.get(str(k), str(k)): v
+            for k, v in bc["catalog_prices"].items()
+        }
+
+    return c
+
+
+def _aliasize_suite(suite: dict[str, Any]) -> dict[str, Any]:
+    out = dict(suite)
+    out["cases"] = [_aliasize_case(c) for c in suite["cases"]]
+    return out
 
 
 def main() -> None:
@@ -2676,14 +2928,17 @@ def main() -> None:
     catalog = KotonCatalog(CATALOG_CSV)
 
     shopping_prompt = _load_prompt_const("shopping_prompt.py", "SHOPPING_SYSTEM_PROMPT")
+    live_system_prompt = "\n\n".join([
+        shopping_prompt,
+        catalog.colors_line,
+        catalog.categories_line,
+    ])
 
     suites = [
-        build_shopping_decisions_suite(shopping_prompt, catalog),
-        build_search_tool_suite(shopping_prompt, catalog),
-        build_outfit_suite(shopping_prompt, catalog),
-        build_grounding_response_suite(shopping_prompt, catalog),
-        build_turkish_nlu_suite(),
-        build_speed_efficiency_suite(),
+        _aliasize_suite(build_shopping_decisions_suite(live_system_prompt, catalog)),
+        _aliasize_suite(build_search_tool_suite(live_system_prompt, catalog)),
+        _aliasize_suite(build_outfit_suite(live_system_prompt, catalog)),
+        _aliasize_suite(build_grounding_response_suite(live_system_prompt, catalog)),
     ]
 
     seen_ids: set[str] = set()

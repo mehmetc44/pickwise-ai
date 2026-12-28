@@ -16,10 +16,18 @@ if str(BASE_DIR) not in sys.path:
     sys.path.insert(0, str(BASE_DIR))
 
 from catalog import fetch_model_online_specs
-from providers import PROVIDERS, get_provider_statuses, ping_model
+from providers import (
+    PROVIDERS,
+    delete_provider,
+    get_provider_statuses,
+    ping_model,
+    save_env_key,
+    sync_providers,
+    upsert_provider,
+)
 from runner import run_benchmark
 from store import BenchmarkStore, make_model_entry_id
-from suites import list_suites_summary
+from suites import get_suite, list_suites_summary
 
 ENV_PATH = BASE_DIR / ".env"
 STATIC_INDEX = BASE_DIR / "static" / "index.html"
@@ -78,6 +86,15 @@ class BenchmarkHandler(BaseHTTPRequestHandler):
             _send_json(self, {"suites": list_suites_summary()})
             return
 
+        if path.startswith("/api/suites/"):
+            suite_id = unquote(path[len("/api/suites/"):]).strip("/")
+            suite = get_suite(suite_id)
+            if suite is None:
+                _send_json(self, {"error": f"Test seti bulunamadı: {suite_id}"}, status=404)
+                return
+            _send_json(self, {"suite": suite})
+            return
+
         if path == "/api/results":
             qs = parse_qs(parsed.query)
             suite_id = (qs.get("suite_id") or [None])[0] or None
@@ -96,7 +113,19 @@ class BenchmarkHandler(BaseHTTPRequestHandler):
             _send_json(self, {"error": f"Geçersiz JSON: {exc}"}, status=400)
             return
 
+        if path == "/api/providers":
+            try:
+                provider = upsert_provider(body)
+                api_key = str(body.get("api_key") or "").strip()
+                if api_key:
+                    save_env_key(ENV_PATH, provider["env_key"], api_key)
+                _send_json(self, {"provider": provider, "providers": get_provider_statuses(ENV_PATH)}, status=201)
+            except ValueError as exc:
+                _send_json(self, {"error": str(exc)}, status=400)
+            return
+
         if path == "/api/models/test-and-save":
+            sync_providers()
             provider = str(body.get("provider") or "").strip().lower()
             model_id = str(body.get("model_id") or "").strip()
             label = str(body.get("label") or model_id).strip()
@@ -246,6 +275,12 @@ class BenchmarkHandler(BaseHTTPRequestHandler):
     def do_DELETE(self) -> None:  # noqa: N802
         parsed = urlparse(self.path)
         path = parsed.path
+
+        if path.startswith("/api/providers/"):
+            key = unquote(path[len("/api/providers/") :]).strip("/")
+            deleted = delete_provider(key)
+            _send_json(self, {"deleted": deleted}, status=200 if deleted else 404)
+            return
 
         if path.startswith("/api/models/"):
             entry_id = unquote(path[len("/api/models/") :])

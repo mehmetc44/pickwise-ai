@@ -46,135 +46,158 @@
     .muted { color: var(--muted); }
 
     .app {
-      max-width: 1360px;
+      max-width: 1280px;
       margin: 0 auto;
       padding: 20px 24px 48px;
     }
 
-    /* Top Header */
+    /* Top Bar */
     .topbar {
       display: flex;
       align-items: center;
       justify-content: space-between;
       flex-wrap: wrap;
-      gap: 16px;
-      padding-bottom: 18px;
-      margin-bottom: 20px;
+      gap: 14px;
+      padding-bottom: 16px;
       border-bottom: 1px solid var(--border);
     }
-
     .brand h1 {
       margin: 0;
-      font-size: 1.25rem;
+      font-size: 1.2rem;
       font-weight: 600;
       letter-spacing: -0.02em;
     }
-
-    .brand .sub {
-      margin-top: 2px;
-      font-size: 0.78rem;
-      color: var(--muted);
+    .top-nav {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 4px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 4px;
     }
+    .nav-btn {
+      background: transparent;
+      border: none;
+      color: var(--muted);
+      padding: 7px 14px;
+      border-radius: var(--radius-sm);
+      font-size: 0.84rem;
+      font-weight: 500;
+      cursor: pointer;
+      transition: background 0.12s ease, color 0.12s ease;
+    }
+    .nav-btn:hover { color: var(--text); background: var(--surface-2); }
+    .nav-btn.active { background: var(--accent); color: #fff; }
 
-    .topbar-right {
+    /* Views */
+    .view { display: none; padding-top: 20px; }
+    .view.active { display: block; }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 18px 20px;
+    }
+    .card + .card { margin-top: 16px; }
+
+    .toolbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin-bottom: 16px;
+    }
+    .toolbar-left, .toolbar-right {
       display: flex;
       align-items: center;
       flex-wrap: wrap;
       gap: 8px;
     }
-
-    .provider-strip {
-      display: flex;
-      align-items: center;
-      flex-wrap: wrap;
-      gap: 6px;
-      margin-right: 4px;
-    }
-
-    .pill {
-      display: inline-flex;
-      align-items: center;
-      gap: 6px;
-      padding: 4px 10px;
-      border-radius: 999px;
-      font-size: 0.76rem;
-      font-weight: 500;
-      border: 1px solid var(--border);
-      background: var(--surface);
+    .section-title {
+      font-size: 0.78rem;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
       color: var(--muted);
+      margin: 0 0 12px;
     }
-    .pill.ok {
-      color: var(--text);
-      border-color: rgba(52, 199, 139, 0.35);
-      background: var(--ok-bg);
-    }
-
-    .dot {
-      width: 7px;
-      height: 7px;
-      border-radius: 50%;
-      background: #555e6d;
-      flex-shrink: 0;
-    }
-    .dot.ok { background: var(--ok); }
-    .dot.err { background: var(--err); }
-    .dot.warn { background: var(--warn); }
 
     /* Buttons */
     button {
       font-family: inherit;
-      font-size: 0.84rem;
+      font-size: 0.83rem;
       font-weight: 500;
-      padding: 7px 14px;
       border-radius: var(--radius-sm);
+      padding: 7px 13px;
       border: 1px solid var(--border);
       background: var(--surface-2);
       color: var(--text);
       cursor: pointer;
-      transition: background 0.14s ease, border-color 0.14s ease, color 0.14s ease;
+      transition: background 0.12s ease, border-color 0.12s ease;
       white-space: nowrap;
     }
-    button:hover:not(:disabled) {
-      background: var(--surface-hover);
-      border-color: var(--border-strong);
-    }
-    button:disabled { opacity: 0.45; cursor: not-allowed; }
-    button.primary {
-      background: var(--accent);
-      border-color: var(--accent);
-      color: #fff;
-    }
-    button.primary:hover:not(:disabled) {
-      background: var(--accent-hover);
-      border-color: var(--accent-hover);
-    }
-    button.ghost {
-      background: transparent;
-      border-color: var(--border);
-      color: var(--muted);
-      padding: 6px 11px;
-      font-size: 0.8rem;
-    }
-    button.ghost:hover:not(:disabled) {
-      color: var(--text);
-      background: var(--surface-2);
-    }
-    button.danger {
-      background: transparent;
-      border-color: rgba(229, 107, 111, 0.35);
-      color: var(--err);
-      padding: 6px 11px;
-      font-size: 0.8rem;
-    }
-    button.danger:hover:not(:disabled) {
-      background: var(--err-bg);
-    }
-    button.sm {
-      padding: 4px 9px;
-      font-size: 0.76rem;
-    }
+    button:hover:not(:disabled) { background: var(--surface-hover); border-color: var(--border-strong); }
+    button:disabled { opacity: 0.5; cursor: not-allowed; }
+    button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+    button.primary:hover:not(:disabled) { background: var(--accent-hover); border-color: var(--accent-hover); }
+    button.ghost { background: transparent; border-color: var(--border); color: var(--text); }
+    button.danger { background: transparent; border-color: rgba(229, 107, 111, 0.35); color: var(--err); }
+    button.danger:hover:not(:disabled) { background: var(--err-bg); border-color: var(--err); }
+    button.sm { padding: 5px 10px; font-size: 0.78rem; }
 
-    /* Badges */
+    /* Inputs */
+    input[type="text"],
+    input[type="password"],
+    input[type="number"],
+    input[type="url"],
+    select,
+    textarea {
+      width: 100%;
+      background: var(--bg);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      padding: 8px 11px;
+      font-family: inherit;
+      font-size: 0.85rem;
+      outline: none;
+    }
+    input:focus, select:focus, textarea:focus { border-color: var(--accent); }
+    textarea { min-height: 92px; resize: vertical; }
+    .search-input { width: 240px !important; }
+
+    .field-label {
+      display: block;
+      font-size: 0.78rem;
+      font-weight: 500;
+      color: var(--muted);
+      margin-bottom: 5px;
+    }
+    .form-group { margin-bottom: 13px; }
+    .form-row {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 12px;
+      margin-bottom: 13px;
+    }
+    @media (max-width: 680px) {
+      .form-row { grid-template-columns: 1fr; }
+    }
+    .checkbox-inline {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      font-size: 0.83rem;
+      color: var(--text);
+      cursor: pointer;
+    }
+    .checkbox-inline input { width: auto; accent-color: var(--accent); }
+
+    /* Badges & Dots */
     .badge {
       display: inline-flex;
       align-items: center;
@@ -188,523 +211,85 @@
       color: var(--muted);
       white-space: nowrap;
     }
-    .badge.ok { color: var(--ok); background: var(--ok-bg); border-color: rgba(52, 199, 139, 0.3); }
-    .badge.err { color: var(--err); background: var(--err-bg); border-color: rgba(229, 107, 111, 0.3); }
-    .badge.warn { color: var(--warn); background: var(--warn-bg); border-color: rgba(226, 179, 76, 0.3); }
-    .badge.accent { color: #9ab5ff; background: var(--accent-soft); border-color: rgba(79, 128, 255, 0.32); }
-
-    /* Master-Detail Layout */
-    .layout {
-      display: grid;
-      grid-template-columns: 310px minmax(0, 1fr);
-      gap: 20px;
-      align-items: start;
-    }
-    @media (max-width: 960px) {
-      .layout { grid-template-columns: 1fr; }
-    }
-
-    /* Sidebar */
-    .sidebar {
-      background: var(--surface);
-      border: 1px solid var(--border);
-      border-radius: var(--radius);
-      overflow: hidden;
-      position: sticky;
-      top: 16px;
-    }
-    @media (max-width: 960px) {
-      .sidebar { position: static; }
-    }
-
-    .sidebar-head {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      padding: 13px 16px;
-      border-bottom: 1px solid var(--border);
-    }
-    .sidebar-title {
-      font-size: 0.85rem;
-      font-weight: 600;
-      color: var(--text);
-    }
-
-    .model-list {
-      max-height: calc(100vh - 210px);
-      overflow-y: auto;
-      padding: 8px;
-      display: flex;
-      flex-direction: column;
-      gap: 4px;
-    }
-    @media (max-width: 960px) {
-      .model-list { max-height: 300px; }
-    }
-
-    .model-row {
-      display: flex;
-      align-items: flex-start;
-      gap: 10px;
-      padding: 10px 11px;
-      border-radius: var(--radius-sm);
-      border: 1px solid transparent;
-      cursor: pointer;
-      transition: background 0.12s ease, border-color 0.12s ease;
-    }
-    .model-row:hover { background: var(--surface-2); }
-    .model-row.active {
-      background: var(--accent-soft);
-      border-color: rgba(79, 128, 255, 0.45);
-    }
-
-    input[type="checkbox"] {
-      appearance: none;
-      -webkit-appearance: none;
-      width: 15px;
-      height: 15px;
-      border-radius: 4px;
-      border: 1.5px solid #454e5e;
-      background: var(--bg);
-      cursor: pointer;
+    .badge.ok { color: var(--ok); border-color: rgba(52, 199, 139, 0.35); background: var(--ok-bg); }
+    .badge.err { color: var(--err); border-color: rgba(229, 107, 111, 0.35); background: var(--err-bg); }
+    .badge.warn { color: var(--warn); border-color: rgba(226, 179, 76, 0.35); background: var(--warn-bg); }
+    .badge.accent { color: #9ab5ff; border-color: rgba(79, 128, 255, 0.35); background: var(--accent-soft); }
+    .dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: #555e6d;
+      display: inline-block;
       flex-shrink: 0;
-      display: inline-grid;
-      place-content: center;
-      transition: background 0.12s ease, border-color 0.12s ease;
     }
-    input[type="checkbox"]:hover { border-color: #6b7689; }
-    input[type="checkbox"]:checked {
-      background: var(--accent);
-      border-color: var(--accent);
-      background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 12 10' fill='none' xmlns='http://www.w3.org/2000/svg'%3E%3Cpath d='M1.5 5.2L4.4 8L10.5 1.8' stroke='white' stroke-width='1.9' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
-      background-size: 10px 8px;
-      background-position: center;
-      background-repeat: no-repeat;
-    }
+    .dot.ok { background: var(--ok); }
+    .dot.err { background: var(--err); }
 
-    .model-row input[type="checkbox"] {
-      margin: 3px 0 0;
-    }
-
-    .model-row-body {
-      flex: 1;
-      min-width: 0;
-    }
-    .model-row-top {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 6px;
-    }
-    .model-row-name {
-      font-weight: 600;
-      font-size: 0.87rem;
-      color: var(--text);
-      overflow: hidden;
-      text-overflow: ellipsis;
-      white-space: nowrap;
-    }
-    .model-row-sub {
-      font-size: 0.75rem;
-      color: var(--muted);
-      overflow: hidden;
-      text-overflow: ellipsis;
-      white-space: nowrap;
-      margin-top: 1px;
-    }
-    .model-row-meta {
-      display: flex;
-      align-items: center;
-      gap: 8px;
-      margin-top: 6px;
-      font-size: 0.72rem;
-      color: var(--muted);
-    }
-    .sidebar-foot {
-      padding: 10px 14px;
-      border-top: 1px solid var(--border);
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      font-size: 0.78rem;
-      color: var(--muted);
-      background: rgba(0, 0, 0, 0.14);
-    }
-
-    /* Main Panel */
-    .main-panel {
-      background: var(--surface);
-      border: 1px solid var(--border);
-      border-radius: var(--radius);
-      min-height: 520px;
-      display: flex;
-      flex-direction: column;
-      overflow: hidden;
-    }
-
-    .tabs {
-      display: flex;
-      align-items: center;
-      gap: 4px;
-      padding: 0 16px;
-      border-bottom: 1px solid var(--border);
-      background: rgba(0, 0, 0, 0.12);
+    /* Tables */
+    .table-wrap {
       overflow-x: auto;
-    }
-    .tab-btn {
-      background: transparent;
-      border: none;
-      border-bottom: 2px solid transparent;
-      border-radius: 0;
-      padding: 13px 14px 11px;
-      color: var(--muted);
-      font-size: 0.86rem;
-      font-weight: 500;
-      cursor: pointer;
-    }
-    .tab-btn:hover {
-      background: transparent;
-      color: var(--text);
-      border-color: transparent;
-    }
-    .tab-btn.active {
-      color: var(--text);
-      border-bottom-color: var(--accent);
-    }
-
-    .tab-content {
-      display: none;
-      padding: 22px 24px 26px;
-    }
-    .tab-content.active { display: block; }
-
-    /* Empty State */
-    .empty-state {
-      text-align: center;
-      padding: 56px 24px;
-      color: var(--muted);
-    }
-    .empty-state h3 {
-      margin: 0 0 6px;
-      font-size: 1rem;
-      font-weight: 600;
-      color: var(--text);
-    }
-    .empty-state p {
-      margin: 0 0 16px;
-      font-size: 0.86rem;
-    }
-
-    /* Detail View */
-    .detail-head {
-      display: flex;
-      align-items: flex-start;
-      justify-content: space-between;
-      flex-wrap: wrap;
-      gap: 14px;
-      padding-bottom: 18px;
-      margin-bottom: 20px;
-      border-bottom: 1px solid var(--border);
-    }
-    .detail-title-row {
-      display: flex;
-      align-items: center;
-      flex-wrap: wrap;
-      gap: 10px;
-    }
-    .detail-title {
-      margin: 0;
-      font-size: 1.2rem;
-      font-weight: 600;
-      letter-spacing: -0.015em;
-    }
-    .detail-id {
-      margin-top: 4px;
-      font-size: 0.8rem;
-      color: var(--muted);
-      font-family: var(--mono);
-      word-break: break-all;
-    }
-    .detail-actions {
-      display: flex;
-      align-items: center;
-      flex-wrap: wrap;
-      gap: 8px;
-    }
-
-    .section-title {
-      margin: 0 0 10px;
-      font-size: 0.78rem;
-      font-weight: 600;
-      text-transform: uppercase;
-      letter-spacing: 0.05em;
-      color: var(--muted);
-    }
-    .section-block { margin-bottom: 22px; }
-    .section-block:last-child { margin-bottom: 0; }
-
-    /* Flat Horizontal Stat Strip */
-    .stat-strip {
-      display: grid;
-      grid-template-columns: repeat(4, minmax(0, 1fr));
-      background: var(--surface-2);
       border: 1px solid var(--border);
       border-radius: var(--radius-sm);
-      overflow: hidden;
     }
-    @media (max-width: 720px) {
-      .stat-strip { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-    }
-    .stat-item {
-      padding: 13px 16px;
-      border-right: 1px solid var(--border);
-    }
-    .stat-item:last-child { border-right: none; }
-    @media (max-width: 720px) {
-      .stat-item:nth-child(2n) { border-right: none; }
-      .stat-item:nth-child(-n+2) { border-bottom: 1px solid var(--border); }
-    }
-    .stat-label {
-      font-size: 0.74rem;
-      color: var(--muted);
-      margin-bottom: 4px;
-    }
-    .stat-val {
-      font-size: 1.12rem;
-      font-weight: 600;
-      font-variant-numeric: tabular-nums;
-      color: var(--text);
-      line-height: 1.25;
-    }
-    .stat-hint {
-      font-size: 0.71rem;
-      color: #6d7686;
-      margin-top: 3px;
-    }
-
-    /* Inline Notice / Empty Row */
-    .inline-bar {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      flex-wrap: wrap;
-      gap: 10px;
-      padding: 12px 15px;
-      border-radius: var(--radius-sm);
-      border: 1px solid var(--border);
-      background: var(--surface-2);
-      font-size: 0.83rem;
-      color: var(--muted);
-    }
-    .err-callout {
-      padding: 10px 14px;
-      border-radius: var(--radius-sm);
-      border: 1px solid rgba(229, 107, 111, 0.35);
-      background: var(--err-bg);
-      color: var(--err);
-      font-size: 0.8rem;
-      margin-bottom: 18px;
-      word-break: break-word;
-    }
-    .err-callout strong {
-      display: block;
-      margin-bottom: 2px;
-      font-size: 0.81rem;
-    }
-
-    /* Collapsible Secondary Section */
-    details.collapse-section {
-      margin-top: 12px;
-      border: 1px solid var(--border);
-      border-radius: var(--radius-sm);
-      background: rgba(0, 0, 0, 0.14);
-      overflow: hidden;
-    }
-    details.collapse-section > summary {
-      padding: 10px 14px;
-      font-size: 0.81rem;
-      font-weight: 500;
-      color: var(--muted);
-      cursor: pointer;
-      user-select: none;
-      list-style: none;
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-    }
-    details.collapse-section > summary::-webkit-details-marker { display: none; }
-    details.collapse-section > summary::after {
-      content: "▸";
-      font-size: 0.78rem;
-      transition: transform 0.15s ease;
-    }
-    details.collapse-section[open] > summary::after {
-      transform: rotate(90deg);
-    }
-    details.collapse-section > summary:hover {
-      color: var(--text);
-      background: rgba(255, 255, 255, 0.02);
-    }
-    details.collapse-section[open] > summary {
-      border-bottom: 1px solid var(--border);
-      color: var(--text);
-    }
-    .collapse-body { padding: 12px 14px; }
-
-    /* Key-Value List inside technical details */
-    .kv-list {
-      display: grid;
-      grid-template-columns: repeat(2, minmax(0, 1fr));
-      gap: 10px 20px;
-      font-size: 0.81rem;
-    }
-    @media (max-width: 640px) {
-      .kv-list { grid-template-columns: 1fr; }
-    }
-    .kv-item.wide { grid-column: 1 / -1; }
-    .kv-k { color: var(--muted); font-size: 0.73rem; margin-bottom: 2px; }
-    .kv-v { color: var(--text); word-break: break-word; }
-
-    /* Properties Grid (legacy kept clean) */
-    .props-grid {
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
-      gap: 1px;
-      background: var(--border);
-      border: 1px solid var(--border);
-      border-radius: var(--radius-sm);
-      overflow: hidden;
-    }
-    .prop {
-      background: var(--surface-2);
-      padding: 11px 14px;
-    }
-    .prop.wide { grid-column: 1 / -1; }
-    .prop-label {
-      font-size: 0.73rem;
-      color: var(--muted);
-      margin-bottom: 3px;
-    }
-    .prop-val {
-      font-size: 0.86rem;
-      color: var(--text);
-      word-break: break-word;
-    }
-    .prop-val.err { color: var(--err); }
-    .prop-val.ok { color: var(--ok); }
-
-    /* Forms */
-    label.field-label {
-      display: block;
-      font-size: 0.79rem;
-      font-weight: 500;
-      color: var(--muted);
-      margin-bottom: 6px;
-    }
-    input[type="text"],
-    input[type="number"],
-    select,
-    textarea {
+    table {
       width: 100%;
-      padding: 8px 11px;
-      border-radius: var(--radius-sm);
-      border: 1px solid var(--border);
+      border-collapse: collapse;
+      font-size: 0.83rem;
+    }
+    th, td {
+      padding: 11px 13px;
+      border-bottom: 1px solid var(--border);
+      text-align: left;
+      white-space: nowrap;
+    }
+    tbody tr:last-child td { border-bottom: none; }
+    th {
       background: var(--surface-2);
-      color: var(--text);
-      font-family: inherit;
-      font-size: 0.86rem;
-      outline: none;
-      transition: border-color 0.14s ease;
+      color: var(--muted);
+      font-weight: 500;
+      font-size: 0.75rem;
+      user-select: none;
     }
-    input:focus, select:focus, textarea:focus {
-      border-color: var(--accent);
-    }
-    textarea {
-      resize: vertical;
-      min-height: 92px;
-      line-height: 1.5;
-    }
-
-    .form-group { margin-bottom: 14px; }
-    .form-row {
-      display: grid;
-      grid-template-columns: 1fr 1fr;
-      gap: 12px;
-      margin-bottom: 14px;
-    }
-    @media (max-width: 640px) {
-      .form-row { grid-template-columns: 1fr; }
-    }
-
-    .checkbox-inline {
-      display: inline-flex;
+    th.sortable { cursor: pointer; }
+    th.sortable:hover { color: var(--text); }
+    tbody tr.data-row:hover { background: var(--surface-2); }
+    tbody tr.clickable { cursor: pointer; }
+    .row-actions {
+      display: flex;
       align-items: center;
+      justify-content: flex-end;
+      gap: 6px;
+    }
+
+    /* Run Tab Model Picker */
+    .model-pick-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
       gap: 8px;
-      font-size: 0.82rem;
-      color: var(--muted);
-      cursor: pointer;
     }
-    .checkbox-inline input {
-      margin: 0;
-    }
-
-    .chips {
+    .pick-card {
       display: flex;
-      flex-wrap: wrap;
-      gap: 6px;
-      margin-top: 7px;
-    }
-    .chip {
-      font-size: 0.74rem;
-      font-family: var(--mono);
-      padding: 3px 8px;
-      border-radius: 5px;
-      border: 1px solid var(--border);
-      background: var(--surface);
-      color: var(--muted);
-      cursor: pointer;
-    }
-    .chip:hover {
-      color: var(--text);
-      border-color: var(--accent);
-      background: var(--accent-soft);
-    }
-
-    .selected-pills {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 6px;
+      align-items: center;
+      gap: 10px;
       padding: 10px 12px;
       border-radius: var(--radius-sm);
       border: 1px solid var(--border);
       background: var(--surface-2);
-      min-height: 44px;
-      align-items: center;
+      cursor: pointer;
+      transition: border-color 0.12s ease, background 0.12s ease;
     }
-    .sel-pill {
-      display: inline-flex;
-      align-items: center;
-      gap: 6px;
-      padding: 3px 9px;
-      border-radius: 999px;
-      background: var(--accent-soft);
-      border: 1px solid rgba(79, 128, 255, 0.35);
-      color: var(--text);
-      font-size: 0.78rem;
-    }
-    .sel-pill button {
-      background: transparent;
-      border: none;
-      padding: 0 2px;
-      color: var(--muted);
-      font-size: 0.9rem;
-      line-height: 1;
-    }
-    .sel-pill button:hover { color: var(--text); background: transparent; }
+    .pick-card:hover { border-color: var(--border-strong); }
+    .pick-card.selected { border-color: var(--accent); background: var(--accent-soft); }
+    .pick-card input[type="checkbox"] { width: auto; accent-color: var(--accent); margin: 0; }
+    .pick-meta { min-width: 0; flex: 1; }
+    .pick-name { font-weight: 600; font-size: 0.84rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .pick-sub { font-size: 0.72rem; color: var(--muted); }
 
+    /* Suites */
     .suite-grid {
       display: grid;
-      grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
+      grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
       gap: 8px;
     }
     .suite-card {
@@ -713,38 +298,22 @@
       border: 1px solid var(--border);
       background: var(--surface-2);
       cursor: pointer;
-      transition: border-color 0.14s ease, background 0.14s ease;
-    }
-    .suite-card:hover { border-color: var(--border-strong); }
-    .suite-card.active {
-      border-color: var(--accent);
-      background: var(--accent-soft);
-    }
-    .suite-card.pack {
-      background: rgba(79, 128, 255, 0.06);
-      border-color: rgba(79, 128, 255, 0.28);
-    }
-    .suite-card.pack.active {
-      background: var(--accent-soft);
-      border-color: var(--accent);
-    }
-    .suite-card .suite-head {
       display: flex;
       align-items: center;
       justify-content: space-between;
-      gap: 6px;
+      gap: 8px;
     }
-    .suite-card .name { font-weight: 600; font-size: 0.86rem; }
-    .suite-card .desc { font-size: 0.76rem; color: var(--muted); margin-top: 3px; }
+    .suite-card:hover { border-color: var(--border-strong); }
+    .suite-card.active { border-color: var(--accent); background: var(--accent-soft); }
+    .suite-card.pack { border-color: rgba(79, 128, 255, 0.28); background: rgba(79, 128, 255, 0.05); }
+    .suite-card.pack.active { border-color: var(--accent); background: var(--accent-soft); }
+    .suite-card .name { font-weight: 600; font-size: 0.84rem; }
     .route-pill {
-      display: inline-flex;
-      align-items: center;
-      padding: 1px 6px;
-      border-radius: 999px;
       font-size: 0.65rem;
       font-weight: 600;
-      letter-spacing: 0.04em;
       text-transform: uppercase;
+      padding: 1px 6px;
+      border-radius: 999px;
       border: 1px solid var(--border);
       color: var(--muted);
       background: var(--surface);
@@ -753,14 +322,7 @@
     .route-pill.fast { color: var(--ok); border-color: rgba(52, 199, 139, 0.35); background: var(--ok-bg); }
     .route-pill.reasoning { color: #9ab5ff; border-color: rgba(79, 128, 255, 0.35); background: var(--accent-soft); }
     .route-pill.both { color: var(--warn); border-color: rgba(226, 179, 76, 0.35); background: var(--warn-bg); }
-    .tier-bar {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      flex-wrap: wrap;
-      gap: 10px;
-      margin-bottom: 12px;
-    }
+
     .tier-toggle {
       display: inline-flex;
       border: 1px solid var(--border);
@@ -776,163 +338,138 @@
       background: transparent;
       color: var(--muted);
     }
-    .tier-btn:hover:not(:disabled) { background: var(--surface-hover); color: var(--text); }
     .tier-btn.active { background: var(--accent); color: #fff; }
-    .judge-warn {
-      margin-top: 8px;
-      padding: 7px 11px;
-      border-radius: var(--radius-sm);
-      border: 1px solid rgba(226, 179, 76, 0.35);
-      background: var(--warn-bg);
-      color: var(--warn);
-      font-size: 0.78rem;
-      display: none;
-    }
-    .judge-warn.show { display: block; }
-    .route-summary-box {
-      margin-bottom: 18px;
-      border: 1px solid var(--border);
-      border-radius: var(--radius-sm);
-      background: var(--surface-2);
-      overflow: hidden;
-    }
-    .route-summary-head {
-      padding: 10px 14px;
-      border-bottom: 1px solid var(--border);
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 10px;
-      font-size: 0.8rem;
-      font-weight: 600;
-      color: var(--text);
-    }
-    .turn-box {
-      border-left: 2px solid var(--border-strong);
-      padding-left: 10px;
-      margin: 6px 0;
-    }
-    .turn-box.user { border-left-color: var(--accent); }
-    .turn-box.assistant { border-left-color: var(--ok); }
-    .turn-box.tool { border-left-color: var(--warn); }
-    .turn-role {
-      font-size: 0.7rem;
-      font-weight: 600;
-      text-transform: uppercase;
-      letter-spacing: 0.04em;
-      color: var(--muted);
-    }
-    .emh-mini {
-      font-family: var(--mono);
-      font-size: 0.73rem;
-      color: var(--muted);
-    }
-
-    .sub-panel {
-      padding: 16px;
-      border: 1px solid var(--border);
-      border-radius: var(--radius-sm);
-      background: var(--bg);
-      margin-bottom: 16px;
-    }
-
-    details.rules-box {
-      margin-top: 10px;
-      border: 1px solid var(--border);
-      border-radius: var(--radius-sm);
-      background: var(--surface);
-    }
-    details.rules-box summary {
-      padding: 9px 12px;
-      font-size: 0.81rem;
-      color: var(--muted);
-      cursor: pointer;
-      user-select: none;
-      list-style: none;
-    }
-    details.rules-box summary:hover { color: var(--text); }
-    details.rules-box summary::-webkit-details-marker { display: none; }
-    details.rules-box[open] summary {
-      border-bottom: 1px solid var(--border);
-      color: var(--text);
-    }
-    .rules-inner { padding: 12px; }
 
     /* Status Box */
     .status-box {
       display: none;
-      margin-top: 14px;
-      padding: 9px 12px;
+      margin-top: 12px;
+      padding: 10px 12px;
       border-radius: var(--radius-sm);
       border: 1px solid var(--border);
       background: var(--surface-2);
       font-size: 0.8rem;
       white-space: pre-wrap;
       word-break: break-word;
-      position: relative;
-      padding-right: 30px;
     }
     .status-box.show { display: block; }
     .status-box.ok { border-color: rgba(52, 199, 139, 0.38); background: var(--ok-bg); color: var(--ok); }
     .status-box.err { border-color: rgba(229, 107, 111, 0.38); background: var(--err-bg); color: var(--err); }
-    .status-close {
-      position: absolute;
-      top: 6px;
-      right: 8px;
-      background: transparent;
-      border: none;
-      color: inherit;
-      opacity: 0.7;
-      padding: 2px 5px;
-      font-size: 1rem;
-      line-height: 1;
+
+    /* Specs Grid inside Model Info Modal */
+    .specs-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+      gap: 8px;
+      margin-bottom: 14px;
+    }
+    .spec-item {
+      padding: 9px 11px;
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      background: var(--bg);
+    }
+    .spec-label { font-size: 0.7rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.03em; }
+    .spec-val { font-size: 0.88rem; font-weight: 600; margin-top: 2px; word-break: break-word; }
+
+    /* Example Chips */
+    .chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+    .chip {
+      font-size: 0.72rem;
+      padding: 2px 8px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: var(--surface-2);
+      color: var(--muted);
       cursor: pointer;
     }
-    .status-close:hover { opacity: 1; background: transparent; border: none; }
+    .chip:hover { color: var(--text); border-color: var(--accent); }
 
-    /* Tables */
-    .table-toolbar {
+    /* Cases Inspector */
+    .cases-list { display: flex; flex-direction: column; gap: 8px; }
+    details.case-card {
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      background: var(--surface-2);
+      overflow: hidden;
+    }
+    details.case-card > summary {
       display: flex;
       align-items: center;
       justify-content: space-between;
-      flex-wrap: wrap;
       gap: 10px;
-      margin-bottom: 14px;
+      padding: 10px 13px;
+      cursor: pointer;
+      user-select: none;
+      list-style: none;
+      font-size: 0.84rem;
     }
-    .table-wrap {
-      overflow-x: auto;
+    details.case-card > summary::-webkit-details-marker { display: none; }
+    details.case-card > summary:hover { background: var(--surface-hover); }
+    details.case-card[open] > summary { border-bottom: 1px solid var(--border); background: var(--surface-hover); }
+    .case-head-left { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; min-width: 0; }
+    .case-id-pill {
+      font-family: var(--mono);
+      font-size: 0.72rem;
+      color: var(--muted);
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 5px;
+      padding: 1px 6px;
+    }
+    .case-body { padding: 13px; display: flex; flex-direction: column; gap: 12px; background: var(--surface); }
+    .case-msg { border-left: 2px solid var(--border-strong); padding: 6px 10px; margin-bottom: 6px; background: var(--surface-2); border-radius: 0 6px 6px 0; }
+    .case-msg:last-child { margin-bottom: 0; }
+    .case-msg.user { border-left-color: var(--accent); }
+    .case-msg.assistant { border-left-color: var(--ok); }
+    .case-msg.tool { border-left-color: var(--warn); }
+    .case-msg-role { font-size: 0.7rem; font-weight: 600; text-transform: uppercase; color: var(--muted); margin-bottom: 4px; }
+    .case-pre {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 8px 10px;
+      overflow: auto;
+      max-height: 260px;
+      font-family: var(--mono);
+      font-size: 0.76rem;
+      line-height: 1.45;
+      white-space: pre-wrap;
+      word-break: break-word;
+      margin: 0;
+    }
+    .rule-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+    .rule-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 3px 8px;
+      border-radius: 6px;
+      font-size: 0.75rem;
+      border: 1px solid var(--border);
+      background: var(--surface-2);
+    }
+    .rule-chip.ok { border-color: rgba(52, 199, 139, 0.35); background: var(--ok-bg); color: var(--ok); }
+    .rule-chip.err { border-color: rgba(229, 107, 111, 0.35); background: var(--err-bg); color: var(--err); }
+    .rule-chip.warn { border-color: rgba(226, 179, 76, 0.35); background: var(--warn-bg); color: var(--warn); }
+    .rule-chip.accent { border-color: rgba(79, 128, 255, 0.35); background: var(--accent-soft); color: #9ab5ff; }
+
+    details.rules-box {
       border: 1px solid var(--border);
       border-radius: var(--radius-sm);
-    }
-    table {
-      width: 100%;
-      border-collapse: collapse;
-      font-size: 0.82rem;
-    }
-    th, td {
-      padding: 10px 12px;
-      border-bottom: 1px solid var(--border);
-      text-align: left;
-      white-space: nowrap;
-    }
-    tbody tr:last-child td { border-bottom: none; }
-    th {
       background: var(--surface-2);
+    }
+    details.rules-box > summary {
+      padding: 8px 12px;
+      font-size: 0.8rem;
       color: var(--muted);
-      font-weight: 500;
-      font-size: 0.76rem;
-      user-select: none;
-    }
-    th.sortable { cursor: pointer; }
-    th.sortable:hover { color: var(--text); }
-    tbody tr.data-row { cursor: pointer; transition: background 0.12s ease; }
-    tbody tr.data-row:hover { background: var(--surface-2); }
-    .model-link {
-      font-weight: 600;
-      color: var(--text);
       cursor: pointer;
+      user-select: none;
+      list-style: none;
     }
-    .model-link:hover { color: #9ab5ff; text-decoration: underline; }
+    details.rules-box > summary::-webkit-details-marker { display: none; }
+    details.rules-box[open] > summary { border-bottom: 1px solid var(--border); color: var(--text); }
+    .rules-inner { padding: 12px; }
 
     /* Modals */
     .modal-backdrop {
@@ -956,289 +493,352 @@
       overflow-y: auto;
       padding: 20px 22px;
     }
-    .modal.wide { max-width: 900px; }
+    .modal.wide { max-width: 880px; }
     .modal-head {
       display: flex;
       align-items: center;
       justify-content: space-between;
       gap: 12px;
-      padding-bottom: 14px;
+      padding-bottom: 12px;
       margin-bottom: 16px;
       border-bottom: 1px solid var(--border);
     }
-    .modal-head h2 {
-      margin: 0;
-      font-size: 1.04rem;
-      font-weight: 600;
-    }
+    .modal-head h2 { margin: 0; font-size: 1.04rem; font-weight: 600; }
 
+    .empty { padding: 36px 16px; text-align: center; color: var(--muted); }
+    .judge-warn {
+      margin-top: 8px;
+      padding: 7px 11px;
+      border-radius: var(--radius-sm);
+      border: 1px solid rgba(226, 179, 76, 0.35);
+      background: var(--warn-bg);
+      color: var(--warn);
+      font-size: 0.78rem;
+      display: none;
+    }
+    .judge-warn.show { display: block; }
     .case-box {
       border: 1px solid var(--border);
       border-radius: var(--radius-sm);
       background: var(--surface-2);
-      padding: 14px 16px;
-      margin-bottom: 12px;
+      padding: 13px 15px;
+      margin-bottom: 10px;
     }
-    .case-box:last-child { margin-bottom: 0; }
     .case-box pre {
       background: var(--bg);
       border: 1px solid var(--border);
       border-radius: 6px;
-      padding: 10px 12px;
+      padding: 9px 11px;
       overflow-x: auto;
       font-family: var(--mono);
-      font-size: 0.78rem;
-      line-height: 1.48;
+      font-size: 0.76rem;
       white-space: pre-wrap;
       word-break: break-word;
-      margin: 5px 0 10px;
+      margin: 5px 0 8px;
     }
-    .case-url {
-      font-family: var(--mono);
-      font-size: 0.74rem;
-      color: var(--muted);
-      margin: 8px 0 6px;
-      word-break: break-all;
+    .route-summary-box {
+      margin-bottom: 16px;
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      overflow: hidden;
+    }
+    .route-summary-head {
+      padding: 10px 13px;
+      background: var(--surface-2);
+      border-bottom: 1px solid var(--border);
+      font-size: 0.8rem;
+      font-weight: 600;
     }
   </style>
 </head>
 <body>
   <div class="app">
-    <!-- Top Header -->
     <header class="topbar">
       <div class="brand">
         <h1>LLM Benchmark Studio</h1>
-        <div class="sub">API anahtarları: <span class="mono">research/llm_benchmark/.env</span></div>
       </div>
-      <div class="topbar-right">
-        <div id="providerStrip" class="provider-strip"></div>
-        <button class="ghost" onclick="loadProviders()">Yenile</button>
-        <button class="primary" onclick="openAddModelModal()">+ Model Ekle</button>
-      </div>
+      <nav class="top-nav" role="tablist">
+        <button class="nav-btn active" data-view="models" onclick="switchView('models')" id="navModels">Modeller (0)</button>
+        <button class="nav-btn" data-view="providers" onclick="switchView('providers')" id="navProviders">Providerlar (0)</button>
+        <button class="nav-btn" data-view="run" onclick="switchView('run')">Test Çalıştır</button>
+        <button class="nav-btn" data-view="cases" onclick="switchView('cases')">Test İçerikleri</button>
+        <button class="nav-btn" data-view="results" onclick="switchView('results')" id="navResults">Sonuçlar (0)</button>
+      </nav>
     </header>
 
-    <!-- Main Master-Detail Layout -->
-    <div class="layout">
-      <!-- Left Sidebar: Registered Models -->
-      <aside class="sidebar">
-        <div class="sidebar-head">
-          <span id="sidebarTitle" class="sidebar-title">Modeller (0)</span>
-          <button class="ghost sm" onclick="toggleSelectAll()">Tümünü Seç</button>
-        </div>
-        <div id="modelList" class="model-list">
-          <div class="empty-state" style="padding:36px 14px;">
-            <p style="margin-bottom:12px;">Henüz kayıtlı model yok.</p>
-            <button class="primary sm" onclick="openAddModelModal()">+ İlk Modeli Ekle</button>
+    <!-- 1. MODELLER -->
+    <section id="viewModels" class="view active">
+      <div class="card">
+        <div class="toolbar">
+          <div class="toolbar-left">
+            <input id="modelSearchInput" class="search-input" type="text" placeholder="Model ara..." oninput="renderModelsTable()" />
+          </div>
+          <div class="toolbar-right">
+            <button class="ghost" onclick="loadModels()">Yenile</button>
+            <button class="primary" onclick="openAddModelModal()">+ Model Ekle</button>
           </div>
         </div>
-        <div class="sidebar-foot">
-          <span id="selectedCountLabel">0 model seçili</span>
-          <button class="ghost sm" onclick="switchTab('run')">Analize Git →</button>
+        <div id="modelsTableWrap" class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Model</th>
+                <th>Provider</th>
+                <th>Durum</th>
+                <th>Fiyat ($/1M)</th>
+                <th>Son Test</th>
+                <th style="text-align:right;">İşlemler</th>
+              </tr>
+            </thead>
+            <tbody id="modelsTableBody">
+              <tr><td colspan="6" class="empty">Henüz kayıtlı model yok.</td></tr>
+            </tbody>
+          </table>
         </div>
-      </aside>
+      </div>
+    </section>
 
-      <!-- Right Main Panel -->
-      <main class="main-panel">
-        <div class="tabs">
-          <button class="tab-btn active" data-tab="detail" onclick="switchTab('detail')">Model Detayı</button>
-          <button class="tab-btn" data-tab="run" onclick="switchTab('run')">Analiz Çalıştır</button>
-          <button class="tab-btn" data-tab="results" onclick="switchTab('results')" id="resultsTabBtn">Tüm Sonuçlar (0)</button>
-        </div>
-
-        <!-- Tab 1: Model Detail -->
-        <section id="tabModelDetail" class="tab-content active"></section>
-
-        <!-- Tab 2: Run Benchmark -->
-        <section id="tabRun" class="tab-content">
-          <div class="section-block">
-            <div class="section-title">Seçili Modeller</div>
-            <div id="selectedModelsBar" class="selected-pills"></div>
-            <div class="muted" style="font-size:0.76rem; margin-top:6px;">Sol listedeki onay kutularından toplu analiz için model seçebilir veya kaldırabilirsin.</div>
+    <!-- 2. PROVIDERLAR -->
+    <section id="viewProviders" class="view">
+      <div class="card">
+        <div class="toolbar">
+          <div class="toolbar-left">
+            <span class="section-title" style="margin:0;">Kayıtlı Sağlayıcılar</span>
           </div>
+          <div class="toolbar-right">
+            <button class="ghost" onclick="loadProviders()">Yenile</button>
+            <button class="primary" onclick="openAddProviderModal()">+ Provider Ekle</button>
+          </div>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Ad</th>
+                <th>Key</th>
+                <th>Base URL</th>
+                <th>Env Değişkeni</th>
+                <th>API Key</th>
+                <th style="text-align:right;">İşlemler</th>
+              </tr>
+            </thead>
+            <tbody id="providersTableBody">
+              <tr><td colspan="6" class="empty">Provider yükleniyor...</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
 
-          <div class="section-block">
-            <div class="tier-bar">
-              <div class="section-title" style="margin:0;">Analiz Seti &amp; Route Paketleri</div>
-              <div class="tier-toggle" role="group" aria-label="Test Modu">
-                <button type="button" id="tierSmokeBtn" class="tier-btn active" onclick="setTier('smoke')">Smoke (~5/set)</button>
-                <button type="button" id="tierFullBtn" class="tier-btn" onclick="setTier('full')">Full (~16/set)</button>
-              </div>
+    <!-- 3. TEST ÇALIŞTIR -->
+    <section id="viewRun" class="view">
+      <div class="card">
+        <div class="toolbar" style="margin-bottom:10px;">
+          <span class="section-title" style="margin:0;">1. Model Seç</span>
+          <div class="toolbar-right">
+            <button type="button" class="ghost sm" onclick="selectAllRunModels(true)">Tümünü Seç</button>
+            <button type="button" class="ghost sm" onclick="selectAllRunModels(false)">Temizle</button>
+          </div>
+        </div>
+        <div id="runModelGrid" class="model-pick-grid"></div>
+      </div>
+
+      <div class="card">
+        <div class="toolbar" style="margin-bottom:12px;">
+          <span class="section-title" style="margin:0;">2. Test Seti</span>
+          <div class="toolbar-right">
+            <button type="button" class="ghost sm" id="inspectSuiteBtn" onclick="openSelectedSuiteCases()">İçeriği Gör</button>
+            <div class="tier-toggle" role="group">
+              <button type="button" id="tierSmokeBtn" class="tier-btn active" onclick="setTier('smoke')">Smoke</button>
+              <button type="button" id="tierFullBtn" class="tier-btn" onclick="setTier('full')">Full</button>
             </div>
-            <div id="packGrid" class="suite-grid" style="margin-bottom:10px;"></div>
-            <div id="suiteGrid" class="suite-grid"></div>
           </div>
+        </div>
+        <div id="packGrid" class="suite-grid" style="margin-bottom:8px;"></div>
+        <div id="suiteGrid" class="suite-grid"></div>
 
-          <div id="customPromptPanel" class="sub-panel" style="display:none;">
-            <div class="form-group">
-              <label class="field-label" for="customSystem">System Prompt</label>
-              <input id="customSystem" type="text" value="Follow the user's instructions carefully." />
-            </div>
-            <div class="form-group" style="margin-bottom:0;">
-              <label class="field-label" for="customPrompt">Test Prompt</label>
-              <textarea id="customPrompt" placeholder="Seçili modellere göndermek istediğin prompt..."></textarea>
-            </div>
-            <details class="rules-box">
-              <summary>Doğrulama Kuralları (opsiyonel)</summary>
-              <div class="rules-inner">
-                <div class="form-row">
-                  <div>
-                    <label class="field-label" for="customMustContain">İçermesi gerekenler (virgülle)</label>
-                    <input id="customMustContain" type="text" placeholder="ör. JSON, fiyat" />
-                  </div>
-                  <div>
-                    <label class="field-label" for="customMustNot">İçermemesi gerekenler (virgülle)</label>
-                    <input id="customMustNot" type="text" placeholder="ör. üzgünüm" />
-                  </div>
-                </div>
-                <div class="form-row" style="margin-bottom:0; align-items:end;">
-                  <div>
-                    <label class="checkbox-inline" style="margin-bottom:8px;">
-                      <input id="customExpectJson" type="checkbox" />
-                      JSON çıktı bekleniyor
-                    </label>
-                  </div>
-                  <div>
-                    <label class="field-label" for="customRequiredKeys">Zorunlu JSON anahtarları (virgülle)</label>
-                    <input id="customRequiredKeys" type="text" placeholder="ör. answer, confidence" />
-                  </div>
-                </div>
-              </div>
-            </details>
+        <div id="customPromptPanel" style="display:none; margin-top:14px; padding-top:14px; border-top:1px solid var(--border);">
+          <div class="form-group">
+            <label class="field-label" for="customSystem">System Prompt</label>
+            <input id="customSystem" type="text" value="Follow the user's instructions carefully." />
           </div>
-
+          <div class="form-group">
+            <label class="field-label" for="customPrompt">Prompt</label>
+            <textarea id="customPrompt"></textarea>
+          </div>
           <div class="form-row">
             <div>
-              <label class="field-label" for="judgeSelect">Hakem Model (opsiyonel)</label>
-              <select id="judgeSelect" onchange="updateSelfJudgeWarning()"></select>
-              <div id="selfJudgeWarn" class="judge-warn">Seçilen hakem model aday modellerden biriyle aynı (self-judge yanlılığı riski).</div>
+              <label class="field-label" for="customMustContain">İçermesi gerekenler</label>
+              <input id="customMustContain" type="text" />
             </div>
             <div>
-              <label class="field-label" for="delayInput">İstekler arası bekleme (sn)</label>
-              <input id="delayInput" type="number" step="0.5" min="0" value="1.0" />
+              <label class="field-label" for="customMustNot">İçermemesi gerekenler</label>
+              <input id="customMustNot" type="text" />
             </div>
           </div>
+        </div>
+      </div>
 
-          <div style="display:flex; justify-content:flex-end;">
-            <button id="runBtn" class="primary" onclick="runSelected()">Analizi Başlat</button>
+      <div class="card">
+        <div class="form-row" style="margin-bottom:12px;">
+          <div>
+            <label class="field-label" for="judgeSelect">Hakem Model (opsiyonel)</label>
+            <select id="judgeSelect" onchange="updateSelfJudgeWarning()"></select>
+            <div id="selfJudgeWarn" class="judge-warn">Seçilen hakem aday modellerden biriyle aynı.</div>
           </div>
-
-          <div id="runStatusBox" class="status-box"></div>
-        </section>
-
-        <!-- Tab 3: All Results -->
-        <section id="tabResults" class="tab-content">
-          <div id="routeSummaryPanel" class="route-summary-box" style="display:none;">
-            <div class="route-summary-head">
-              <span>Fast vs Reasoning Route Karşılaştırma Özeti (Model Bazlı Son Sonuçlar)</span>
-              <span class="muted" style="font-weight:400; font-size:0.74rem;">Fast: Karar + Speed · Reasoning: Search + Outfit + Grounding + NLU</span>
-            </div>
-            <div class="table-wrap" style="border:none; border-radius:0;">
-              <table>
-                <thead>
-                  <tr>
-                    <th>Model</th>
-                    <th>Fast Route</th>
-                    <th>Reasoning Route</th>
-                    <th>p50 / TTFT</th>
-                    <th>TPS</th>
-                    <th>$/1K Başarılı</th>
-                  </tr>
-                </thead>
-                <tbody id="routeSummaryBody"></tbody>
-              </table>
-            </div>
+          <div>
+            <label class="field-label" for="delayInput">Bekleme (sn)</label>
+            <input id="delayInput" type="number" step="0.5" min="0" value="1.0" />
           </div>
+        </div>
+        <div style="display:flex; justify-content:space-between; align-items:center; gap:10px; flex-wrap:wrap;">
+          <span id="runSelectedCount" class="badge">0 model seçili</span>
+          <button id="runBtn" class="primary" onclick="runSelected()">Testi Başlat</button>
+        </div>
+        <div id="runStatusBox" class="status-box"></div>
+      </div>
+    </section>
 
-          <div class="table-toolbar">
-            <select id="filterSuite" style="width:auto; min-width:220px;" onchange="renderResultsTable()">
-              <option value="">Tüm Analiz Setleri</option>
+    <!-- 4. TEST İÇERİKLERİ -->
+    <section id="viewCases" class="view">
+      <div class="card">
+        <div class="toolbar">
+          <div class="toolbar-left">
+            <select id="casesSuiteSelect" style="width:auto; min-width:220px;" onchange="loadSuiteCases(this.value)"></select>
+            <select id="casesFilterSelect" style="width:auto; min-width:120px;" onchange="renderSuiteCases()">
+              <option value="all">Tümü</option>
+              <option value="smoke">Smoke</option>
+              <option value="easy">Easy</option>
+              <option value="medium">Medium</option>
+              <option value="hard">Hard</option>
             </select>
-            <button class="ghost" onclick="loadResults()">Yenile</button>
+            <input id="casesSearchInput" class="search-input" type="text" placeholder="Ara..." oninput="renderSuiteCases()" />
           </div>
+          <span id="casesCountBadge" class="badge">0</span>
+        </div>
+        <div id="casesList" class="cases-list"></div>
+      </div>
+    </section>
 
-          <div class="table-wrap">
-            <table>
-              <thead>
-                <tr>
-                  <th class="sortable" onclick="sortBy('label')">Model</th>
-                  <th class="sortable" onclick="sortBy('suite_name')">Set / Tier</th>
-                  <th class="sortable" onclick="sortBy('pass_rate')">Başarı</th>
-                  <th>Tool / JSON / ID</th>
-                  <th>E / M / H</th>
-                  <th class="sortable" onclick="sortBy('avg_score')">Skor</th>
-                  <th class="sortable" onclick="sortBy('avg_judge_score')">Hakem</th>
-                  <th class="sortable" onclick="sortBy('p50_latency_s')">p50 / p95</th>
-                  <th class="sortable" onclick="sortBy('avg_tps')">TPS</th>
-                  <th class="sortable" onclick="sortBy('est_cost_per_1k_usd')">$/1K</th>
-                  <th>Takıldığı Yerler</th>
-                  <th></th>
-                </tr>
-              </thead>
-              <tbody id="resultsBody">
-                <tr><td colspan="12" class="muted">Henüz kaydedilmiş analiz sonucu yok.</td></tr>
-              </tbody>
-            </table>
+    <!-- 5. SONUÇLAR -->
+    <section id="viewResults" class="view">
+      <div class="card">
+        <div class="toolbar">
+          <div class="toolbar-left">
+            <select id="filterSuite" style="width:auto; min-width:220px;" onchange="renderResultsTable()">
+              <option value="">Tüm Setler</option>
+            </select>
           </div>
-        </section>
-      </main>
+          <button class="ghost" onclick="loadResults()">Yenile</button>
+        </div>
+
+        <div id="resultsGroups" class="cases-list">
+          <div class="empty">Henüz sonuç yok.</div>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <!-- Model Özellikleri Modal -->
+  <div id="modelInfoModal" class="modal-backdrop" onclick="if (event.target === this) closeModal('modelInfoModal')">
+    <div class="modal wide">
+      <div class="modal-head">
+        <h2 id="modelInfoTitle">Model Özellikleri</h2>
+        <button class="ghost sm" onclick="closeModal('modelInfoModal')">Kapat</button>
+      </div>
+      <div id="modelInfoBody"></div>
     </div>
   </div>
 
-  <!-- Add Model Modal -->
-  <div id="addModelModal" class="modal-backdrop" onclick="if (event.target === this) closeAddModelModal()">
+  <!-- Model Ekle Modal -->
+  <div id="addModelModal" class="modal-backdrop" onclick="if (event.target === this) closeModal('addModelModal')">
     <div class="modal">
       <div class="modal-head">
-        <h2>Yeni Model Ekle</h2>
-        <button class="ghost sm" onclick="closeAddModelModal()">Kapat</button>
+        <h2>Model Ekle</h2>
+        <button class="ghost sm" onclick="closeModal('addModelModal')">Kapat</button>
       </div>
-
       <div class="form-group">
-        <label class="field-label" for="providerSelect">Sağlayıcı</label>
+        <label class="field-label" for="providerSelect">Provider</label>
         <select id="providerSelect" onchange="onProviderChange()"></select>
       </div>
-
       <div class="form-group">
         <label class="field-label" for="modelIdInput">Model ID</label>
-        <input id="modelIdInput" type="text" placeholder="ör. liquid/lfm-3-1.7b:free" />
+        <input id="modelIdInput" type="text" placeholder="ör. google/gemma-4-26b-a4b-it" />
         <div id="exampleChips" class="chips"></div>
       </div>
-
       <div class="form-group">
-        <label class="field-label" for="labelInput">Görünen Etiket (opsiyonel)</label>
-        <input id="labelInput" type="text" placeholder="ör. LFM 1.7B Free" oninput="labelManuallyEdited = this.value.trim().length > 0" />
+        <label class="field-label" for="labelInput">Etiket (opsiyonel)</label>
+        <input id="labelInput" type="text" oninput="labelManuallyEdited = this.value.trim().length > 0" />
       </div>
-
       <div class="form-row">
         <div>
-          <label class="field-label" for="inPriceInput">Input Fiyat ($/1M token)</label>
+          <label class="field-label" for="inPriceInput">Input ($/1M)</label>
           <input id="inPriceInput" type="number" step="0.001" min="0" value="0" />
         </div>
         <div>
-          <label class="field-label" for="outPriceInput">Output Fiyat ($/1M token)</label>
+          <label class="field-label" for="outPriceInput">Output ($/1M)</label>
           <input id="outPriceInput" type="number" step="0.001" min="0" value="0" />
         </div>
       </div>
-
-      <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-top:16px;">
+      <div style="display:flex; justify-content:space-between; align-items:center; gap:10px; flex-wrap:wrap; margin-top:12px;">
         <label class="checkbox-inline">
           <input id="saveIfFailed" type="checkbox" />
-          Yanıt vermezse de kaydet
+          Yanıt vermese de kaydet
         </label>
         <button id="testSaveBtn" class="primary" onclick="testAndSaveModel()">Test Et &amp; Kaydet</button>
       </div>
-
       <div id="pingBox" class="status-box"></div>
     </div>
   </div>
 
-  <!-- Run Case Detail Modal -->
-  <div id="detailModal" class="modal-backdrop" onclick="if (event.target === this) closeDetailModal()">
+  <!-- Provider Ekle Modal -->
+  <div id="addProviderModal" class="modal-backdrop" onclick="if (event.target === this) closeModal('addProviderModal')">
+    <div class="modal">
+      <div class="modal-head">
+        <h2>Provider Ekle</h2>
+        <button class="ghost sm" onclick="closeModal('addProviderModal')">Kapat</button>
+      </div>
+      <div class="form-row">
+        <div>
+          <label class="field-label" for="provLabelInput">Ad</label>
+          <input id="provLabelInput" type="text" placeholder="ör. Ollama" oninput="autoFillProvKey()" />
+        </div>
+        <div>
+          <label class="field-label" for="provKeyInput">Key</label>
+          <input id="provKeyInput" type="text" placeholder="ör. ollama" />
+        </div>
+      </div>
+      <div class="form-group">
+        <label class="field-label" for="provBaseUrlInput">Base URL</label>
+        <input id="provBaseUrlInput" type="url" placeholder="https://api.example.com/v1" />
+      </div>
+      <div class="form-group">
+        <label class="field-label" for="provEnvKeyInput">Env Değişkeni</label>
+        <input id="provEnvKeyInput" type="text" placeholder="OLLAMA_API_KEY" />
+      </div>
+      <div class="form-group">
+        <label class="field-label" for="provApiKeyInput">API Key (opsiyonel)</label>
+        <input id="provApiKeyInput" type="password" placeholder=".env dosyasına kaydedilir" />
+      </div>
+      <div class="form-group">
+        <label class="field-label" for="provExamplesInput">Örnek Modeller (virgülle, opsiyonel)</label>
+        <input id="provExamplesInput" type="text" placeholder="model-a, model-b" />
+      </div>
+      <div style="display:flex; justify-content:flex-end;">
+        <button id="saveProviderBtn" class="primary" onclick="saveProvider()">Kaydet</button>
+      </div>
+      <div id="provStatusBox" class="status-box"></div>
+    </div>
+  </div>
+
+  <!-- Run Detail Modal -->
+  <div id="detailModal" class="modal-backdrop" onclick="if (event.target === this) closeModal('detailModal')">
     <div class="modal wide">
       <div class="modal-head">
-        <h2 id="modalTitle">Analiz Detayı</h2>
-        <button class="ghost sm" onclick="closeDetailModal()">Kapat</button>
+        <h2 id="detailModalTitle">Analiz Detayı</h2>
+        <button class="ghost sm" onclick="closeModal('detailModal')">Kapat</button>
       </div>
-      <div id="modalBody"></div>
+      <div id="detailModalBody"></div>
     </div>
   </div>
 
@@ -1247,11 +847,11 @@
     let models = [];
     let suites = [];
     let allResults = [];
-    let selectedModelId = null;
     let checkedModelIds = new Set();
-    let activeTab = "detail";
     let selectedSuiteId = "shopping_tool_decisions";
     let selectedTier = "smoke";
+    let suiteCache = {};
+    let activeCasesSuiteId = null;
     let sortKey = "timestamp";
     let sortAsc = false;
     let labelManuallyEdited = false;
@@ -1261,12 +861,7 @@
         "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
       }[s]));
     }
-
-    function fmtDate(iso) {
-      if (!iso) return "-";
-      return String(iso).slice(0, 16).replace("T", " ");
-    }
-
+    function fmtDate(iso) { return iso ? String(iso).slice(0, 16).replace("T", " ") : "-"; }
     function fmtContext(n) {
       if (n === null || n === undefined || Number.isNaN(Number(n))) return "-";
       const v = Number(n);
@@ -1274,602 +869,220 @@
       if (v >= 1000) return `${Math.round(v / 1000)}K`;
       return String(v);
     }
-
-    function fmtLatencyMs(ms) {
-      if (ms === null || ms === undefined || Number.isNaN(Number(ms))) return "-";
-      const v = Number(ms);
-      if (v >= 1000) return `${(v / 1000).toFixed(2)}s`;
-      return `${Math.round(v)}ms`;
-    }
-
     function fmtPrice(val) {
       if (val === null || val === undefined || Number.isNaN(Number(val))) return "-";
       const v = Number(val);
       if (v === 0) return "$0";
       return v < 0.01 ? `$${v.toFixed(4)}` : `$${v.toFixed(3)}`;
     }
-
-    function providerEndpoint(providerKey) {
-      const p = providers.find(x => x.key === providerKey);
-      if (!p || !p.base_url) return "-";
-      return `${String(p.base_url).replace(/\/+$/, "")}/chat/completions`;
+    function providerLabel(key) {
+      const p = providers.find(x => x.key === key);
+      return p ? p.label : key;
+    }
+    function providerEndpoint(key) {
+      const p = providers.find(x => x.key === key);
+      return p && p.base_url ? `${String(p.base_url).replace(/\/+$/, "")}/chat/completions` : "-";
     }
 
     async function api(url, opts = {}) {
-      const res = await fetch(url, {
-        headers: { "Content-Type": "application/json" },
-        ...opts,
-      });
+      const res = await fetch(url, { headers: { "Content-Type": "application/json" }, ...opts });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
       return data;
     }
 
-    function switchTab(tab) {
-      activeTab = tab;
-      document.querySelectorAll(".tab-btn").forEach(btn => {
-        btn.classList.toggle("active", btn.dataset.tab === tab);
-      });
-      document.getElementById("tabModelDetail").classList.toggle("active", tab === "detail");
-      document.getElementById("tabRun").classList.toggle("active", tab === "run");
-      document.getElementById("tabResults").classList.toggle("active", tab === "results");
-      if (tab === "detail") renderModelDetail();
-      if (tab === "run") renderSelectedBar();
-      if (tab === "results") renderResultsTable();
+    function openModal(id) { document.getElementById(id).classList.add("open"); }
+    function closeModal(id) { document.getElementById(id).classList.remove("open"); }
+
+    function switchView(view) {
+      document.querySelectorAll(".nav-btn").forEach(b => b.classList.toggle("active", b.dataset.view === view));
+      document.querySelectorAll(".view").forEach(v => v.classList.remove("active"));
+      const map = { models: "viewModels", providers: "viewProviders", run: "viewRun", cases: "viewCases", results: "viewResults" };
+      document.getElementById(map[view]).classList.add("active");
+      if (view === "models") renderModelsTable();
+      if (view === "providers") renderProvidersTable();
+      if (view === "run") renderRunModels();
+      if (view === "results") renderResultsTable();
+      if (view === "cases") {
+        const target = activeCasesSuiteId || (selectedSuiteId !== "custom" ? selectedSuiteId : (suites[0]?.id || ""));
+        if (target) loadSuiteCases(target);
+      }
     }
 
     /* Providers */
     async function loadProviders() {
       const data = await api("/api/providers");
       providers = data.providers || [];
-      const strip = document.getElementById("providerStrip");
-      strip.innerHTML = providers.map(p => `
-        <span class="pill ${p.configured ? "ok" : ""}" title="${esc(p.env_key)} — ${esc(p.base_url)}">
-          <span class="dot ${p.configured ? "ok" : ""}"></span>
-          ${esc(p.label)}
-        </span>
-      `).join("");
+      document.getElementById("navProviders").textContent = `Providerlar (${providers.length})`;
+      renderProvidersTable();
+      renderProviderSelect();
+    }
 
+    function renderProvidersTable() {
+      const tbody = document.getElementById("providersTableBody");
+      if (!providers.length) {
+        tbody.innerHTML = `<tr><td colspan="6" class="empty">Kayıtlı provider yok.</td></tr>`;
+        return;
+      }
+      tbody.innerHTML = providers.map(p => `
+        <tr class="data-row">
+          <td><strong>${esc(p.label)}</strong></td>
+          <td class="mono muted">${esc(p.key)}</td>
+          <td class="mono" style="font-size:0.78rem;">${esc(p.base_url)}</td>
+          <td class="mono muted">${esc(p.env_key)}</td>
+          <td>${p.configured ? `<span class="badge ok">Hazır</span>` : `<span class="badge err">Eksik</span>`}</td>
+          <td>
+            <div class="row-actions">
+              <button class="danger sm" onclick="deleteProvider('${esc(p.key)}')">Sil</button>
+            </div>
+          </td>
+        </tr>
+      `).join("");
+    }
+
+    function renderProviderSelect() {
       const sel = document.getElementById("providerSelect");
-      const current = sel.value;
-      sel.innerHTML = providers.map(p =>
-        `<option value="${esc(p.key)}">${esc(p.label)}${p.configured ? "" : " (key eksik)"}</option>`
-      ).join("");
-      if (current && providers.some(p => p.key === current)) sel.value = current;
+      const prev = sel.value;
+      sel.innerHTML = providers.map(p => `<option value="${esc(p.key)}">${esc(p.label)}${p.configured ? "" : " (key eksik)"}</option>`).join("");
+      if (prev && providers.some(p => p.key === prev)) sel.value = prev;
       onProviderChange();
-      if (activeTab === "detail") renderModelDetail();
     }
 
     function onProviderChange() {
       const key = document.getElementById("providerSelect").value;
       const p = providers.find(x => x.key === key);
       const chips = document.getElementById("exampleChips");
-      if (!p) { chips.innerHTML = ""; return; }
-      chips.innerHTML = p.examples.map(ex =>
-        `<span class="chip" onclick="pickExample('${esc(ex)}')">${esc(ex)}</span>`
-      ).join("");
+      chips.innerHTML = (p?.examples || []).map(ex => `<span class="chip" onclick="pickExample('${esc(ex)}')">${esc(ex)}</span>`).join("");
     }
 
-    function pickExample(modelId) {
-      document.getElementById("modelIdInput").value = modelId;
-      if (!labelManuallyEdited) {
-        document.getElementById("labelInput").value = modelId.split("/").pop();
+    function pickExample(ex) {
+      document.getElementById("modelIdInput").value = ex;
+      if (!labelManuallyEdited) document.getElementById("labelInput").value = "";
+    }
+
+    function openAddProviderModal() {
+      document.getElementById("provLabelInput").value = "";
+      document.getElementById("provKeyInput").value = "";
+      document.getElementById("provKeyInput").dataset.dirty = "";
+      document.getElementById("provBaseUrlInput").value = "";
+      document.getElementById("provEnvKeyInput").value = "";
+      document.getElementById("provEnvKeyInput").dataset.dirty = "";
+      document.getElementById("provApiKeyInput").value = "";
+      document.getElementById("provExamplesInput").value = "";
+      const box = document.getElementById("provStatusBox");
+      box.className = "status-box";
+      box.textContent = "";
+      openModal("addProviderModal");
+    }
+
+    function autoFillProvKey() {
+      const label = document.getElementById("provLabelInput").value.trim();
+      const slug = label.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+      if (!document.getElementById("provKeyInput").dataset.dirty) {
+        document.getElementById("provKeyInput").value = slug;
       }
+      if (!document.getElementById("provEnvKeyInput").dataset.dirty && slug) {
+        document.getElementById("provEnvKeyInput").value = `${slug.toUpperCase().replace(/-/g, "_")}_API_KEY`;
+      }
+    }
+
+    async function saveProvider() {
+      const box = document.getElementById("provStatusBox");
+      const btn = document.getElementById("saveProviderBtn");
+      const payload = {
+        label: document.getElementById("provLabelInput").value.trim(),
+        key: document.getElementById("provKeyInput").value.trim().toLowerCase(),
+        base_url: document.getElementById("provBaseUrlInput").value.trim(),
+        env_key: document.getElementById("provEnvKeyInput").value.trim().toUpperCase(),
+        api_key: document.getElementById("provApiKeyInput").value.trim(),
+        examples: document.getElementById("provExamplesInput").value.trim(),
+      };
+      btn.disabled = true;
+      try {
+        await api("/api/providers", { method: "POST", body: JSON.stringify(payload) });
+        await loadProviders();
+        closeModal("addProviderModal");
+      } catch (e) {
+        box.className = "status-box show err";
+        box.textContent = e.message;
+      } finally {
+        btn.disabled = false;
+      }
+    }
+
+    async function deleteProvider(key) {
+      if (!confirm(`'${key}' provider'ı silinsin mi?`)) return;
+      await api(`/api/providers/${encodeURIComponent(key)}`, { method: "DELETE" });
+      await loadProviders();
     }
 
     /* Models */
     async function loadModels() {
       const data = await api("/api/models");
       models = data.models || [];
-
       const validIds = new Set(models.map(m => m.id));
       checkedModelIds = new Set([...checkedModelIds].filter(id => validIds.has(id)));
-      if (selectedModelId && !validIds.has(selectedModelId)) selectedModelId = null;
-      if (!selectedModelId && models.length) selectedModelId = models[0].id;
-
-      renderModelList();
+      document.getElementById("navModels").textContent = `Modeller (${models.length})`;
+      renderModelsTable();
+      renderRunModels();
       renderJudgeSelect();
-      renderSelectedBar();
-      renderModelDetail();
     }
 
-    function renderModelList() {
-      document.getElementById("sidebarTitle").textContent = `Modeller (${models.length})`;
-      const list = document.getElementById("modelList");
-      if (!models.length) {
-        list.innerHTML = `
-          <div class="empty-state" style="padding:36px 14px;">
-            <p style="margin-bottom:12px;">Henüz kayıtlı model yok.</p>
-            <button class="primary sm" onclick="openAddModelModal()">+ İlk Modeli Ekle</button>
-          </div>
-        `;
-        updateSelectedCount();
+    function latestResultForModel(modelId) {
+      return allResults.find(r => r.model_entry_id === modelId) || null;
+    }
+
+    function renderModelsTable() {
+      const tbody = document.getElementById("modelsTableBody");
+      const q = (document.getElementById("modelSearchInput")?.value || "").trim().toLowerCase();
+      const filtered = models.filter(m => !q || `${m.label} ${m.model_id} ${m.provider}`.toLowerCase().includes(q));
+      if (!filtered.length) {
+        tbody.innerHTML = `<tr><td colspan="6" class="empty">${models.length ? "Eşleşen model yok." : "Henüz kayıtlı model yok."}</td></tr>`;
         return;
       }
-
-      const runCounts = {};
-      for (const r of allResults) {
-        runCounts[r.model_entry_id] = (runCounts[r.model_entry_id] || 0) + 1;
-      }
-
-      list.innerHTML = models.map(m => {
-        const dotClass = m.last_ping_ok === true ? "ok" : m.last_ping_ok === false ? "err" : "warn";
-        const pingText = m.last_ping_ok === true
-          ? `${m.last_ping_latency_s ?? "-"}s`
-          : m.last_ping_ok === false ? "Hata" : "Test yok";
-        const count = runCounts[m.id] || 0;
-        const isChecked = checkedModelIds.has(m.id);
-        const isActive = m.id === selectedModelId;
-
+      tbody.innerHTML = filtered.map(m => {
+        const dotCls = m.last_ping_ok === true ? "ok" : m.last_ping_ok === false ? "err" : "";
+        const statusTxt = m.last_ping_ok === true ? `${m.last_ping_latency_s}s` : m.last_ping_ok === false ? "Hata" : "-";
+        const lastRes = latestResultForModel(m.id);
+        const lastTxt = lastRes && lastRes.metrics
+          ? `<span class="badge ${lastRes.metrics.avg_score >= 4 ? "ok" : lastRes.metrics.avg_score >= 2.5 ? "warn" : "err"}">${Number(lastRes.metrics.avg_score || 0).toFixed(2)}/5 · 5/5: %${Number(lastRes.metrics.pass_rate || 0).toFixed(0)}</span>`
+          : `<span class="muted">-</span>`;
         return `
-          <div class="model-row ${isActive ? "active" : ""}" onclick="selectModel('${esc(m.id)}')">
-            <input type="checkbox" class="model-check" value="${esc(m.id)}" ${isChecked ? "checked" : ""}
-              onclick="event.stopPropagation()" onchange="onToggleCheck('${esc(m.id)}', this.checked)" />
-            <div class="model-row-body">
-              <div class="model-row-top">
-                <span class="model-row-name">${esc(m.label || m.model_id)}</span>
-                <span class="dot ${dotClass}" title="Ping: ${esc(pingText)}"></span>
+          <tr class="data-row">
+            <td>
+              <div style="font-weight:600;">${esc(m.label)}</div>
+              <div class="mono muted" style="font-size:0.74rem;">${esc(m.model_id)}</div>
+            </td>
+            <td><span class="badge">${esc(providerLabel(m.provider))}</span></td>
+            <td class="tabular"><span class="dot ${dotCls}" style="margin-right:6px;"></span>${esc(statusTxt)}</td>
+            <td class="tabular muted">${fmtPrice(m.input_price_per_1m)} / ${fmtPrice(m.output_price_per_1m)}</td>
+            <td>${lastTxt}</td>
+            <td>
+              <div class="row-actions">
+                <button class="sm" onclick="openModelInfo('${esc(m.id)}')">Özellikler</button>
+                <button class="ghost sm" onclick="pingModelRow('${esc(m.id)}', this)">Ping</button>
+                <button class="danger sm" onclick="deleteModel('${esc(m.id)}')">Sil</button>
               </div>
-              <div class="model-row-sub">${esc(m.provider)} · <span class="mono">${esc(m.model_id)}</span></div>
-              <div class="model-row-meta tabular">
-                <span>${esc(pingText)}</span>
-                <span>·</span>
-                <span>${count} analiz</span>
-              </div>
-            </div>
-          </div>
+            </td>
+          </tr>
         `;
       }).join("");
-
-      updateSelectedCount();
     }
 
-    function renderJudgeSelect() {
-      const judgeSel = document.getElementById("judgeSelect");
-      const prevJudge = judgeSel.value;
-      judgeSel.innerHTML = `<option value="">Hakem kullanma (otomatik metrikler)</option>` +
-        models.map(m => `<option value="${esc(m.id)}">${esc(m.label)} (${esc(m.provider)})</option>`).join("");
-      if (prevJudge && models.some(m => m.id === prevJudge)) judgeSel.value = prevJudge;
-    }
-
-    function onToggleCheck(modelId, checked) {
-      if (checked) checkedModelIds.add(modelId);
-      else checkedModelIds.delete(modelId);
-      updateSelectedCount();
-      renderSelectedBar();
-      updateSelfJudgeWarning();
-    }
-
-    function toggleSelectAll() {
-      if (!models.length) return;
-      const allChecked = models.every(m => checkedModelIds.has(m.id));
-      if (allChecked) checkedModelIds.clear();
-      else models.forEach(m => checkedModelIds.add(m.id));
-      renderModelList();
-      renderSelectedBar();
-      updateSelfJudgeWarning();
-    }
-
-    function updateSelectedCount() {
-      document.getElementById("selectedCountLabel").textContent = `${checkedModelIds.size} model seçili`;
-    }
-
-    function updateSelfJudgeWarning() {
-      const warn = document.getElementById("selfJudgeWarn");
-      const judgeId = document.getElementById("judgeSelect")?.value || "";
-      if (!warn) return;
-      warn.classList.toggle("show", Boolean(judgeId && checkedModelIds.has(judgeId)));
-    }
-
-    function renderSelectedBar() {
-      const bar = document.getElementById("selectedModelsBar");
-      const selected = models.filter(m => checkedModelIds.has(m.id));
-      if (!selected.length) {
-        bar.innerHTML = `<span class="muted" style="font-size:0.82rem;">Henüz seçili model yok. Soldaki listeden seçim yap.</span>`;
-        return;
-      }
-      bar.innerHTML = selected.map(m => `
-        <span class="sel-pill">
-          ${esc(m.label || m.model_id)}
-          <button type="button" title="Kaldır" onclick="onToggleCheck('${esc(m.id)}', false); renderModelList();">×</button>
-        </span>
-      `).join("");
-    }
-
-    function selectModel(modelId) {
-      selectedModelId = modelId;
-      renderModelList();
-      switchTab("detail");
-    }
-
-    function openModelForRun(modelId) {
-      checkedModelIds.add(modelId);
-      renderModelList();
-      renderSelectedBar();
-      switchTab("run");
-    }
-
-    /* Model Detail Panel */
-    const PARAM_LABELS = {
-      tools: "Araç Kullanımı",
-      structured_outputs: "Yapısal JSON",
-      response_format: "JSON Modu",
-      reasoning: "Akıl Yürütme",
-      include_reasoning: "Akıl Yürütme",
-      web_search_options: "Web Araması",
-    };
-
-    const MODALITY_LABELS = {
-      "text->text": "Metin",
-      "text+image->text": "Metin + Görsel",
-      "text+image+file->text": "Metin + Görsel + Dosya",
-      "text+audio->text": "Metin + Ses",
-    };
-
-    function showDetailNotice(kind, text) {
-      const box = document.getElementById("detailStatusBox");
-      if (!box) return;
-      box.className = `status-box show ${kind || ""}`.trim();
-      box.innerHTML = `${esc(text)}<button type="button" class="status-close" title="Kapat" onclick="dismissDetailNotice()">×</button>`;
-    }
-
-    function dismissDetailNotice() {
-      const box = document.getElementById("detailStatusBox");
-      if (!box) return;
-      box.className = "status-box";
-      box.innerHTML = "";
-    }
-
-    function renderModelDetail() {
-      const container = document.getElementById("tabModelDetail");
-      const model = models.find(m => m.id === selectedModelId);
-      if (!model) {
-        container.innerHTML = `
-          <div class="empty-state">
-            <h3>${models.length ? "Bir model seçin" : "Henüz model eklenmedi"}</h3>
-            <p>${models.length
-              ? "Özelliklerini ve analiz geçmişini görmek için soldaki listeden bir modele tıklayın."
-              : "Başlamak için ilk modelinizi ekleyip bağlantısını test edin."}</p>
-            ${models.length ? "" : `<button class="primary" onclick="openAddModelModal()">+ İlk Modeli Ekle</button>`}
-          </div>
-        `;
-        return;
-      }
-
-      const runs = allResults.filter(r => r.model_entry_id === model.id);
-      const pingBadge = model.last_ping_ok === true
-        ? `<span class="badge ok"><span class="dot ok"></span>Hazır · ${model.last_ping_latency_s ?? "-"}s</span>`
-        : model.last_ping_ok === false
-          ? `<span class="badge err"><span class="dot err"></span>Bağlantı Hatası</span>`
-          : `<span class="badge warn"><span class="dot warn"></span>Test edilmedi</span>`;
-
-      const avg = (arr) => arr.length ? arr.reduce((a, b) => a + b, 0) / arr.length : null;
-      const avgPass = avg(runs.map(r => Number(r.metrics?.pass_rate)).filter(n => !Number.isNaN(n)));
-      const avgScore = avg(runs.map(r => Number(r.metrics?.avg_score)).filter(n => !Number.isNaN(n)));
-      const avgTps = avg(runs.map(r => Number(r.metrics?.avg_tps)).filter(n => !Number.isNaN(n)));
-      const avgCost = avg(runs.map(r => Number(r.metrics?.est_cost_per_1k_usd)).filter(n => !Number.isNaN(n)));
-
-      const endpointUrl = model.last_request_url || providerEndpoint(model.provider);
-      const encId = encodeURIComponent(model.id);
-
-      const errorCallout = model.last_ping_ok === false && model.last_ping_error
-        ? `<div class="err-callout"><strong>Son bağlantı hatası</strong><span class="mono" style="font-size:0.76rem;">${esc(model.last_ping_error)}</span></div>`
-        : "";
-
-      /* Zone 1: Online specs (OpenRouter) */
-      const specs = model.online_specs;
-      let onlineSectionHtml = "";
-      if (!specs) {
-        onlineSectionHtml = `
-          <div class="inline-bar">
-            <span>İnternet özellikleri ve canlı hız verileri henüz çekilmedi.</span>
-            <button class="ghost sm" onclick="fetchOnlineSpecs('${encId}')">İnternetten Çek</button>
-          </div>
-        `;
-      } else {
-        const capSet = new Set();
-        const capBadges = [];
-        if (specs.modality) {
-          const modLabel = MODALITY_LABELS[specs.modality] || specs.modality;
-          capBadges.push(`<span class="badge accent">${esc(modLabel)}</span>`);
-        }
-        if (specs.uptime_pct !== null && specs.uptime_pct !== undefined) {
-          capBadges.push(`<span class="badge ok">Uptime %${specs.uptime_pct}</span>`);
-        }
-        for (const p of (specs.supported_parameters || [])) {
-          const lbl = PARAM_LABELS[p];
-          if (lbl && !capSet.has(lbl)) {
-            capSet.add(lbl);
-            capBadges.push(`<span class="badge">${esc(lbl)}</span>`);
-          }
-        }
-
-        const priceLine = (specs.pricing_prompt_per_1m !== null || specs.pricing_completion_per_1m !== null)
-          ? `${fmtPrice(specs.pricing_prompt_per_1m)} / ${fmtPrice(specs.pricing_completion_per_1m)}`
-          : "-";
-
-        const descHtml = specs.description
-          ? `<p class="muted" style="font-size:0.81rem; margin:10px 0 0; line-height:1.5;">${esc(specs.description)}</p>`
-          : "";
-
-        const epList = specs.providers || [];
-        const epRows = epList.map(ep => {
-          const epPrice = (ep.pricing_prompt_per_1m !== null || ep.pricing_completion_per_1m !== null)
-            ? `${fmtPrice(ep.pricing_prompt_per_1m)} / ${fmtPrice(ep.pricing_completion_per_1m)}`
-            : "-";
-          return `
-            <tr class="tabular">
-              <td><strong>${esc(ep.provider_name)}</strong></td>
-              <td class="muted">${esc(ep.quantization || "-")}</td>
-              <td>${fmtContext(ep.context_length)}</td>
-              <td>${fmtLatencyMs(ep.latency_p50_ms)}</td>
-              <td>${ep.throughput_p50_tps === null || ep.throughput_p50_tps === undefined ? "-" : `${ep.throughput_p50_tps} tok/sn`}</td>
-              <td>${ep.uptime_pct === null || ep.uptime_pct === undefined ? "-" : `%${ep.uptime_pct}`}</td>
-              <td>${epPrice}</td>
-            </tr>
-          `;
-        }).join("");
-
-        const epDetailsHtml = epRows
-          ? `
-            <details class="collapse-section">
-              <summary>Diğer sağlayıcı hızları (${epList.length} sağlayıcı)</summary>
-              <div class="table-wrap" style="border:none; border-radius:0;">
-                <table>
-                  <thead>
-                    <tr>
-                      <th>Sağlayıcı</th>
-                      <th>Quant</th>
-                      <th>Context</th>
-                      <th>İlk Yanıt</th>
-                      <th>Hız</th>
-                      <th>Uptime</th>
-                      <th>Fiyat $/1M</th>
-                    </tr>
-                  </thead>
-                  <tbody>${epRows}</tbody>
-                </table>
-              </div>
-            </details>
-          `
-          : "";
-
-        onlineSectionHtml = `
-          <div class="stat-strip">
-            <div class="stat-item">
-              <div class="stat-label">Hafıza (Context)</div>
-              <div class="stat-val">${specs.context_length ? `${fmtContext(specs.context_length)} token` : "-"}</div>
-              <div class="stat-hint">${specs.max_completion_tokens ? `Max çıktı: ${fmtContext(specs.max_completion_tokens)}` : "pencere boyutu"}</div>
-            </div>
-            <div class="stat-item">
-              <div class="stat-label">İlk Yanıt Hızı</div>
-              <div class="stat-val">${fmtLatencyMs(specs.latency_p50_ms)}</div>
-              <div class="stat-hint">TTFT p50 · başlama süresi</div>
-            </div>
-            <div class="stat-item">
-              <div class="stat-label">Üretim Hızı</div>
-              <div class="stat-val">${specs.throughput_p50_tps === null || specs.throughput_p50_tps === undefined ? "-" : `${specs.throughput_p50_tps} tok/sn`}</div>
-              <div class="stat-hint">saniyede token</div>
-            </div>
-            <div class="stat-item">
-              <div class="stat-label">Fiyat (1M token)</div>
-              <div class="stat-val" style="font-size:0.98rem;">${priceLine}</div>
-              <div class="stat-hint">giriş / çıkış</div>
-            </div>
-          </div>
-          ${capBadges.length ? `<div style="display:flex; flex-wrap:wrap; gap:6px; margin-top:12px;">${capBadges.join("")}</div>` : ""}
-          ${descHtml}
-          ${epDetailsHtml}
-        `;
-      }
-
-      /* Zone 2: User's own benchmark tests */
-      const testsSectionHtml = runs.length
-        ? `
-          <div class="stat-strip" style="margin-bottom:12px;">
-            <div class="stat-item">
-              <div class="stat-label">Başarı Oranı</div>
-              <div class="stat-val">${avgPass === null ? "-" : `%${avgPass.toFixed(1)}`}</div>
-              <div class="stat-hint">${runs.length} test çalıştırması</div>
-            </div>
-            <div class="stat-item">
-              <div class="stat-label">Ortalama Hız</div>
-              <div class="stat-val">${avgTps === null ? "-" : `${avgTps.toFixed(1)} tok/sn`}</div>
-              <div class="stat-hint">kendi testlerin</div>
-            </div>
-            <div class="stat-item">
-              <div class="stat-label">Ortalama Skor</div>
-              <div class="stat-val">${avgScore === null ? "-" : `${avgScore.toFixed(2)} / 5`}</div>
-              <div class="stat-hint">otomatik değerlendirme</div>
-            </div>
-            <div class="stat-item">
-              <div class="stat-label">Tahmini Maliyet</div>
-              <div class="stat-val">${avgCost === null ? "-" : `$${avgCost.toFixed(4)}`}</div>
-              <div class="stat-hint">1.000 istek başı</div>
-            </div>
-          </div>
-          <div class="table-wrap">
-            <table>
-              <thead>
-                <tr>
-                  <th>Analiz Seti</th>
-                  <th>Tarih</th>
-                  <th>Başarı</th>
-                  <th>Skor</th>
-                  <th>p50</th>
-                  <th>TPS</th>
-                  <th>Takıldığı Yerler</th>
-                  <th></th>
-                </tr>
-              </thead>
-              <tbody>
-                ${runs.map(r => {
-                  const m = r.metrics || {};
-                  const fails = Object.entries(r.failure_breakdown || {})
-                    .map(([k, v]) => `<span class="badge err">${esc(k)}: ${v}</span>`)
-                    .join(" ") || `<span class="badge ok">Yok</span>`;
-                  return `
-                    <tr class="data-row tabular" onclick="openDetailModal('${esc(r.run_id)}')">
-                      <td><strong>${esc(r.suite_name)}</strong></td>
-                      <td class="muted">${esc(fmtDate(r.timestamp))}</td>
-                      <td><strong>%${m.pass_rate ?? 0}</strong></td>
-                      <td>${m.avg_score ?? 0}/5</td>
-                      <td>${m.p50_latency_s ?? 0}s${m.ttft_p50_s !== null && m.ttft_p50_s !== undefined ? ` <span class="muted" title="TTFT p50">(${m.ttft_p50_s}s)</span>` : ""}</td>
-                      <td>${m.avg_tps ?? 0}</td>
-                      <td style="white-space:normal;">${fails}</td>
-                      <td onclick="event.stopPropagation()">
-                        <button class="danger sm" onclick="deleteResult('${esc(r.run_id)}')">Sil</button>
-                      </td>
-                    </tr>
-                  `;
-                }).join("")}
-              </tbody>
-            </table>
-          </div>
-        `
-        : `
-          <div class="inline-bar">
-            <span>Bu modelde henüz kendi testin yok.</span>
-            <button class="primary sm" onclick="openModelForRun('${esc(model.id)}')">Analiz Başlat</button>
-          </div>
-        `;
-
-      /* Zone 3: Collapsible Technical & Connection Details */
-      const sourceInfo = specs
-        ? `<div class="kv-item wide"><div class="kv-k">OpenRouter Kaynağı</div><div class="kv-v mono" style="font-size:0.78rem;">${esc(specs.matched_id)} <span class="muted">(${esc(fmtDate(specs.fetched_at))})</span></div></div>`
-        : "";
-      const pingReplyInfo = model.last_ping_reply
-        ? `<div class="kv-item wide"><div class="kv-k">Son Ping Yanıtı</div><div class="kv-v mono" style="font-size:0.78rem; color:var(--ok);">${esc(model.last_ping_reply)}</div></div>`
-        : "";
-
-      container.innerHTML = `
-        <div class="detail-head">
-          <div style="min-width:0;">
-            <div class="detail-title-row">
-              <h2 class="detail-title">${esc(model.label || model.model_id)}</h2>
-              <span class="badge accent">${esc(model.provider)}</span>
-              ${pingBadge}
-            </div>
-            <div class="detail-id">${esc(model.model_id)}</div>
-          </div>
-          <div class="detail-actions">
-            <button id="detailSpecsBtn" class="ghost" onclick="fetchOnlineSpecs('${encId}')">Bilgi Güncelle</button>
-            <button id="detailPingBtn" class="ghost" onclick="pingSaved('${encId}')">Ping</button>
-            <button class="primary" onclick="openModelForRun('${esc(model.id)}')">Analiz Et</button>
-            <button class="danger" onclick="deleteModel('${encId}')">Sil</button>
-          </div>
-        </div>
-
-        <div id="detailStatusBox" class="status-box" style="margin-top:0; margin-bottom:16px;"></div>
-        ${errorCallout}
-
-        <div class="section-block">
-          <div class="section-title">İnternet Özellikleri (OpenRouter)</div>
-          ${onlineSectionHtml}
-        </div>
-
-        <div class="section-block">
-          <div class="section-title">Kendi Testlerin${runs.length ? ` (${runs.length})` : ""}</div>
-          ${testsSectionHtml}
-        </div>
-
-        <details class="collapse-section">
-          <summary>Teknik &amp; Bağlantı Detayları</summary>
-          <div class="collapse-body">
-            <div class="kv-list">
-              <div class="kv-item">
-                <div class="kv-k">Sağlayıcı</div>
-                <div class="kv-v">${esc(model.provider)}</div>
-              </div>
-              <div class="kv-item">
-                <div class="kv-k">Model ID</div>
-                <div class="kv-v mono" style="font-size:0.78rem;">${esc(model.model_id)}</div>
-              </div>
-              <div class="kv-item">
-                <div class="kv-k">Kayıtlı Fiyat (In / Out $/1M)</div>
-                <div class="kv-v tabular">$${Number(model.input_price_per_1m || 0).toFixed(3)} / $${Number(model.output_price_per_1m || 0).toFixed(3)}</div>
-              </div>
-              <div class="kv-item">
-                <div class="kv-k">Kayıt / Güncelleme</div>
-                <div class="kv-v tabular">${esc(fmtDate(model.created_at))} · ${esc(fmtDate(model.updated_at))}</div>
-              </div>
-              <div class="kv-item wide">
-                <div class="kv-k">Endpoint URL</div>
-                <div class="kv-v mono" style="font-size:0.78rem;">${esc(endpointUrl)}</div>
-              </div>
-              ${sourceInfo}
-              ${pingReplyInfo}
-            </div>
-          </div>
-        </details>
-      `;
-    }
-
-    async function pingSaved(encId) {
-      const btn = document.getElementById("detailPingBtn");
-      if (btn) btn.disabled = true;
-      showDetailNotice("", "Ping gönderiliyor...");
-      try {
-        const res = await api(`/api/models/${encId}/ping`, { method: "POST", body: "{}" });
-        await loadModels();
-        const msg = res.ping.ok
-          ? `Bağlantı başarılı (${res.ping.latency_s}s) — "${(res.ping.content || "").trim()}"`
-          : `Yanıt alınamadı (${res.ping.latency_s}s): ${res.ping.error}`;
-        showDetailNotice(res.ping.ok ? "ok" : "err", msg);
-      } catch (e) {
-        showDetailNotice("err", `Hata: ${e.message}`);
-      } finally {
-        const freshBtn = document.getElementById("detailPingBtn");
-        if (freshBtn) freshBtn.disabled = false;
-      }
-    }
-
-    async function fetchOnlineSpecs(encId) {
-      const btn = document.getElementById("detailSpecsBtn");
-      if (btn) btn.disabled = true;
-      showDetailNotice("", "OpenRouter'dan güncel bilgiler alınıyor...");
-      try {
-        const res = await api(`/api/models/${encId}/specs`, { method: "POST", body: "{}" });
-        await loadModels();
-        const msg = res.ok
-          ? `Bilgiler güncellendi (${res.specs?.matched_id || ""}).`
-          : `Bilgi alınamadı: ${res.error || "Bilinmeyen hata"}`;
-        showDetailNotice(res.ok ? "ok" : "err", msg);
-      } catch (e) {
-        showDetailNotice("err", `Hata: ${e.message}`);
-      } finally {
-        const freshBtn = document.getElementById("detailSpecsBtn");
-        if (freshBtn) freshBtn.disabled = false;
-      }
-    }
-
-    async function deleteModel(encId) {
-      await api(`/api/models/${encId}`, { method: "DELETE" });
-      await loadModels();
-    }
-
-    /* Add Model Modal */
     function openAddModelModal() {
+      document.getElementById("modelIdInput").value = "";
+      document.getElementById("labelInput").value = "";
+      labelManuallyEdited = false;
       const box = document.getElementById("pingBox");
       box.className = "status-box";
       box.textContent = "";
-      document.getElementById("modelIdInput").value = "";
-      document.getElementById("labelInput").value = "";
-      document.getElementById("inPriceInput").value = "0";
-      document.getElementById("outPriceInput").value = "0";
-      document.getElementById("saveIfFailed").checked = false;
-      labelManuallyEdited = false;
-      document.getElementById("addModelModal").classList.add("open");
-      document.getElementById("modelIdInput").focus();
-    }
-
-    function closeAddModelModal() {
-      document.getElementById("addModelModal").classList.remove("open");
+      renderProviderSelect();
+      openModal("addModelModal");
     }
 
     async function testAndSaveModel() {
-      const btn = document.getElementById("testSaveBtn");
       const box = document.getElementById("pingBox");
+      const btn = document.getElementById("testSaveBtn");
       const payload = {
         provider: document.getElementById("providerSelect").value,
         model_id: document.getElementById("modelIdInput").value.trim(),
@@ -1878,56 +1091,174 @@
         output_price_per_1m: parseFloat(document.getElementById("outPriceInput").value || "0"),
         save_even_if_failed: document.getElementById("saveIfFailed").checked,
       };
-      if (!payload.model_id) {
-        box.className = "status-box show err";
-        box.textContent = "Lütfen bir model ID girin.";
-        return;
-      }
-
       btn.disabled = true;
       box.className = "status-box show";
-      box.textContent = "Modele test isteği gönderiliyor...";
+      box.textContent = "Test ediliyor...";
       try {
-        const res = await api("/api/models/test-and-save", {
-          method: "POST",
-          body: JSON.stringify(payload),
-        });
-        const urlLine = res.ping.request_url ? `\nEndpoint: ${res.ping.request_url}` : "";
+        const res = await api("/api/models/test-and-save", { method: "POST", body: JSON.stringify(payload) });
         if (res.ping.ok) {
           box.className = "status-box show ok";
-          box.textContent = `Bağlantı başarılı (${res.ping.latency_s}s) — "${(res.ping.content || "").trim()}"${urlLine}\nModel kaydedildi.`;
-          if (res.model) selectedModelId = res.model.id;
+          box.textContent = `Başarılı (${res.ping.latency_s}s) — Kaydedildi.`;
           await loadModels();
-          switchTab("detail");
-          document.getElementById("modelIdInput").value = "";
-          document.getElementById("labelInput").value = "";
-          labelManuallyEdited = false;
         } else {
           box.className = "status-box show err";
-          box.textContent = `Model yanıt vermedi (${res.ping.latency_s}s): ${res.ping.error}${urlLine}` +
-            (res.saved ? "\nYine de kaydedildi." : "\nKaydedilmedi.");
-          if (res.saved) {
-            if (res.model) selectedModelId = res.model.id;
-            await loadModels();
-            switchTab("detail");
-            document.getElementById("modelIdInput").value = "";
-            document.getElementById("labelInput").value = "";
-            labelManuallyEdited = false;
-          }
+          box.textContent = `Hata: ${res.ping.error}` + (res.saved ? "\nYine de kaydedildi." : "");
+          if (res.saved) await loadModels();
         }
       } catch (e) {
         box.className = "status-box show err";
-        box.textContent = `Hata: ${e.message}`;
+        box.textContent = e.message;
       } finally {
         btn.disabled = false;
       }
     }
 
-    /* Suites & Run */
-    function routeLabel(route) {
-      if (route === "fast") return "FAST";
-      if (route === "reasoning") return "REASONING";
-      return "TÜMÜ";
+    async function pingModelRow(id, btn) {
+      btn.disabled = true;
+      const old = btn.textContent;
+      btn.textContent = "...";
+      try {
+        await api(`/api/models/${encodeURIComponent(id)}/ping`, { method: "POST" });
+        await loadModels();
+      } finally {
+        btn.textContent = old;
+        btn.disabled = false;
+      }
+    }
+
+    async function deleteModel(id) {
+      const m = models.find(x => x.id === id);
+      if (!confirm(`'${m ? m.label : id}' modeli silinsin mi?`)) return;
+      await api(`/api/models/${encodeURIComponent(id)}`, { method: "DELETE" });
+      await loadModels();
+    }
+
+    function openModelInfo(id) {
+      const m = models.find(x => x.id === id);
+      if (!m) return;
+      document.getElementById("modelInfoTitle").textContent = m.label;
+      const specs = m.online_specs || {};
+      const runs = allResults.filter(r => r.model_entry_id === m.id);
+      const specItem = (label, val) => `<div class="spec-item"><div class="spec-label">${esc(label)}</div><div class="spec-val">${esc(val ?? "-")}</div></div>`;
+      const toolsStr = specs.supports_tools === true ? "Evet" : specs.supports_tools === false ? "Hayır" : "-";
+      const jsonStr = specs.supports_structured_output === true ? "Evet" : specs.supports_structured_output === false ? "Hayır" : "-";
+      const mods = Array.isArray(specs.input_modalities) ? specs.input_modalities.join(", ") : "-";
+      const runsHtml = runs.length
+        ? `<div class="table-wrap"><table><thead><tr><th>Set</th><th>Tarih</th><th>Tam Geçme (5/5)</th><th>Puan</th><th>p50</th><th></th></tr></thead><tbody>` +
+          runs.map(r => `
+            <tr class="data-row clickable" onclick="openDetailModal('${esc(r.run_id)}')">
+              <td>${esc(r.suite_name)} ${r.tier ? `<span class="badge">${esc(r.tier)}</span>` : ""}</td>
+              <td class="muted">${fmtDate(r.timestamp)}</td>
+              <td class="tabular">%${Number(r.metrics?.pass_rate || 0).toFixed(1)}</td>
+              <td class="tabular">${Number(r.metrics?.avg_score || 0).toFixed(2)}/5 (%${((Number(r.metrics?.avg_score || 0) / 5) * 100).toFixed(1)})</td>
+              <td class="tabular">${Number(r.metrics?.p50_latency_s || 0).toFixed(2)}s</td>
+              <td><button class="ghost sm">Detay</button></td>
+            </tr>`).join("") +
+          `</tbody></table></div>`
+        : `<div class="muted">Bu model için henüz test sonucu yok.</div>`;
+
+      document.getElementById("modelInfoBody").innerHTML = `
+        <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:14px;">
+          <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+            <span class="badge accent">${esc(providerLabel(m.provider))}</span>
+            <span class="mono muted" style="font-size:0.8rem;">${esc(m.model_id)}</span>
+          </div>
+          <div style="display:flex; gap:6px;">
+            <button class="sm" onclick="refreshModelPingInModal('${esc(m.id)}', this)">Ping Testi</button>
+            <button class="sm" onclick="refreshModelSpecsInModal('${esc(m.id)}', this)">Özellikleri Yenile</button>
+          </div>
+        </div>
+        <div class="specs-grid">
+          ${specItem("Context", fmtContext(specs.context_length))}
+          ${specItem("Max Output", fmtContext(specs.max_output_tokens))}
+          ${specItem("Input $/1M", fmtPrice(m.input_price_per_1m))}
+          ${specItem("Output $/1M", fmtPrice(m.output_price_per_1m))}
+          ${specItem("Tools", toolsStr)}
+          ${specItem("JSON Mode", jsonStr)}
+          ${specItem("Girdi Türü", mods)}
+          ${specItem("Son Ping", m.last_ping_ok === true ? `${m.last_ping_latency_s}s` : m.last_ping_ok === false ? "Hata" : "-")}
+        </div>
+        <div class="spec-item" style="margin-bottom:14px;">
+          <div class="spec-label">Endpoint</div>
+          <div class="mono" style="font-size:0.78rem; margin-top:2px; word-break:break-all;">POST ${esc(m.last_request_url || providerEndpoint(m.provider))}</div>
+          ${m.last_ping_error ? `<div style="color:var(--err); font-size:0.78rem; margin-top:6px;">${esc(m.last_ping_error)}</div>` : ""}
+        </div>
+        <div class="section-title">Test Geçmişi (${runs.length})</div>
+        ${runsHtml}
+      `;
+      openModal("modelInfoModal");
+    }
+
+    async function refreshModelPingInModal(id, btn) {
+      btn.disabled = true;
+      try {
+        await api(`/api/models/${encodeURIComponent(id)}/ping`, { method: "POST" });
+        await loadModels();
+        openModelInfo(id);
+      } finally { btn.disabled = false; }
+    }
+
+    async function refreshModelSpecsInModal(id, btn) {
+      btn.disabled = true;
+      try {
+        await api(`/api/models/${encodeURIComponent(id)}/specs`, { method: "POST" });
+        await loadModels();
+        openModelInfo(id);
+      } finally { btn.disabled = false; }
+    }
+
+    /* Run View */
+    function renderRunModels() {
+      const grid = document.getElementById("runModelGrid");
+      if (!models.length) {
+        grid.innerHTML = `<div class="muted">Önce Modeller sekmesinden model ekleyin.</div>`;
+        updateRunSelectedCount();
+        return;
+      }
+      grid.innerHTML = models.map(m => {
+        const sel = checkedModelIds.has(m.id);
+        return `
+          <label class="pick-card ${sel ? "selected" : ""}">
+            <input type="checkbox" ${sel ? "checked" : ""} onchange="toggleRunModel('${esc(m.id)}', this.checked)" />
+            <div class="pick-meta">
+              <div class="pick-name">${esc(m.label)}</div>
+              <div class="pick-sub">${esc(providerLabel(m.provider))}</div>
+            </div>
+          </label>
+        `;
+      }).join("");
+      updateRunSelectedCount();
+    }
+
+    function toggleRunModel(id, checked) {
+      if (checked) checkedModelIds.add(id);
+      else checkedModelIds.delete(id);
+      renderRunModels();
+      updateSelfJudgeWarning();
+    }
+
+    function selectAllRunModels(flag) {
+      checkedModelIds = flag ? new Set(models.map(m => m.id)) : new Set();
+      renderRunModels();
+      updateSelfJudgeWarning();
+    }
+
+    function updateRunSelectedCount() {
+      document.getElementById("runSelectedCount").textContent = `${checkedModelIds.size} model seçili`;
+    }
+
+    function renderJudgeSelect() {
+      const sel = document.getElementById("judgeSelect");
+      const prev = sel.value;
+      sel.innerHTML = `<option value="">Hakem yok</option>` +
+        models.map(m => `<option value="${esc(m.id)}">${esc(m.label)} (${esc(providerLabel(m.provider))})</option>`).join("");
+      if (prev && models.some(m => m.id === prev)) sel.value = prev;
+      updateSelfJudgeWarning();
+    }
+
+    function updateSelfJudgeWarning() {
+      const judge = document.getElementById("judgeSelect").value;
+      document.getElementById("selfJudgeWarn").classList.toggle("show", Boolean(judge && checkedModelIds.has(judge)));
     }
 
     function setTier(tier) {
@@ -1948,15 +1279,11 @@
 
     function renderSuiteCard(s) {
       const count = selectedTier === "smoke" ? (s.smoke_count ?? s.case_count) : s.case_count;
-      const route = s.target_route || "both";
       const cls = `suite-card${s.is_pack ? " pack" : ""}${s.id === selectedSuiteId ? " active" : ""}`;
       return `
         <div class="${cls}" onclick="selectSuite('${esc(s.id)}')">
-          <div class="suite-head">
-            <div class="name">${esc(s.name)} <span class="muted">(${count})</span></div>
-            <span class="route-pill ${esc(route)}">${esc(routeLabel(route))}</span>
-          </div>
-          <div class="desc">${esc(s.description)}</div>
+          <div class="name">${esc(s.name)}</div>
+          <span class="badge">${count}</span>
         </div>
       `;
     }
@@ -1964,24 +1291,31 @@
     function renderSuites() {
       const packs = suites.filter(s => s.is_pack);
       const regular = suites.filter(s => !s.is_pack);
-      const customSuite = { id: "custom", name: "Özel Prompt", description: "Kendi prompt ve doğrulama kurallarınla tekil test.", case_count: 1, smoke_count: 1, target_route: "both", is_pack: false };
-
+      const customSuite = { id: "custom", name: "Özel Prompt", case_count: 1, smoke_count: 1, target_route: "both", is_pack: false };
       document.getElementById("packGrid").innerHTML = packs.map(renderSuiteCard).join("");
       document.getElementById("suiteGrid").innerHTML = [...regular, customSuite].map(renderSuiteCard).join("");
 
       const allSuites = [...regular, ...packs, customSuite];
       const filter = document.getElementById("filterSuite");
       const prev = filter.value;
-      filter.innerHTML = `<option value="">Tüm Analiz Setleri</option>` +
-        allSuites.map(s => `<option value="${esc(s.id)}">${esc(s.name)}</option>`).join("");
+      filter.innerHTML = `<option value="">Tüm Setler</option>` + allSuites.map(s => `<option value="${esc(s.id)}">${esc(s.name)}</option>`).join("");
       if (prev) filter.value = prev;
 
+      const casesSel = document.getElementById("casesSuiteSelect");
+      const prevCases = activeCasesSuiteId || casesSel.value;
+      const inspectable = [...regular, ...packs];
+      casesSel.innerHTML = inspectable.map(s => `<option value="${esc(s.id)}">${esc(s.name)} (${s.case_count})</option>`).join("");
+      if (prevCases && inspectable.some(s => s.id === prevCases)) casesSel.value = prevCases;
+
+      document.getElementById("inspectSuiteBtn").style.display = selectedSuiteId === "custom" ? "none" : "";
       document.getElementById("customPromptPanel").style.display = selectedSuiteId === "custom" ? "block" : "none";
     }
 
-    function selectSuite(id) {
-      selectedSuiteId = id;
-      renderSuites();
+    function selectSuite(id) { selectedSuiteId = id; renderSuites(); }
+    function openSelectedSuiteCases() {
+      if (selectedSuiteId === "custom") return;
+      activeCasesSuiteId = selectedSuiteId;
+      switchView("cases");
     }
 
     async function runSelected() {
@@ -1990,10 +1324,9 @@
       const btn = document.getElementById("runBtn");
       if (!selectedIds.length) {
         box.className = "status-box show err";
-        box.textContent = "Soldaki listeden analiz etmek için en az bir model seçin.";
+        box.textContent = "En az bir model seçin.";
         return;
       }
-
       const payload = {
         model_ids: selectedIds,
         suite_id: selectedSuiteId,
@@ -2007,274 +1340,321 @@
           prompt: document.getElementById("customPrompt").value,
           must_contain: document.getElementById("customMustContain").value,
           must_not_contain: document.getElementById("customMustNot").value,
-          expect_json: document.getElementById("customExpectJson").checked,
-          required_keys: document.getElementById("customRequiredKeys").value,
         };
       }
-
       btn.disabled = true;
       box.className = "status-box show";
-      box.textContent = `${selectedIds.length} model üzerinde analiz çalışıyor (${selectedTier})...`;
+      box.textContent = `${selectedIds.length} model çalışıyor (${selectedTier})...`;
       try {
         const res = await api("/api/run", { method: "POST", body: JSON.stringify(payload) });
-        const okCount = (res.runs || []).length;
         const errList = (res.errors || []).map(e => `${e.model_id}: ${e.error}`).join("\n");
         box.className = `status-box show ${errList ? "err" : "ok"}`;
-        box.textContent = `${okCount} analiz tamamlandı ve kaydedildi.` + (errList ? `\n\nHatalar:\n${errList}` : "");
+        box.textContent = `${(res.runs || []).length} analiz tamamlandı.` + (errList ? `\n${errList}` : "");
         await loadResults();
       } catch (e) {
         box.className = "status-box show err";
-        box.textContent = `Analiz hatası: ${e.message}`;
+        box.textContent = e.message;
       } finally {
         btn.disabled = false;
       }
     }
 
-    /* Results */
-    const FAST_SUITE_IDS = new Set(["shopping_tool_decisions", "speed_efficiency"]);
-    const REASONING_SUITE_IDS = new Set(["search_tool_extraction", "outfit_planning", "grounding_response", "turkish_ecomm_nlu"]);
-
-    function renderRouteSummary() {
-      const panel = document.getElementById("routeSummaryPanel");
-      const tbody = document.getElementById("routeSummaryBody");
-      const byModel = new Map();
-
-      // allResults is newest-first
-      for (const r of allResults) {
-        const sid = r.suite_id;
-        if (!FAST_SUITE_IDS.has(sid) && !REASONING_SUITE_IDS.has(sid) && sid !== "pack_fast" && sid !== "pack_reasoning") {
-          continue;
-        }
-        const entry = byModel.get(r.model_entry_id) || {
-          model_entry_id: r.model_entry_id,
-          label: r.label,
-          provider: r.provider,
-          fastLatest: {},
-          reasoningLatest: {},
-          p50s: [],
-          ttfts: [],
-          tpss: [],
-          costSuccs: [],
-        };
-        if (sid === "pack_fast" && entry.fastLatest._pack === undefined) entry.fastLatest._pack = r.metrics?.pass_rate;
-        else if (FAST_SUITE_IDS.has(sid) && entry.fastLatest[sid] === undefined) entry.fastLatest[sid] = r.metrics?.pass_rate;
-
-        if (sid === "pack_reasoning" && entry.reasoningLatest._pack === undefined) entry.reasoningLatest._pack = r.metrics?.pass_rate;
-        else if (REASONING_SUITE_IDS.has(sid) && entry.reasoningLatest[sid] === undefined) entry.reasoningLatest[sid] = r.metrics?.pass_rate;
-
-        if (Number(r.metrics?.p50_latency_s) > 0) entry.p50s.push(Number(r.metrics.p50_latency_s));
-        if (r.metrics?.ttft_p50_s !== null && r.metrics?.ttft_p50_s !== undefined) entry.ttfts.push(Number(r.metrics.ttft_p50_s));
-        if (Number(r.metrics?.avg_tps) > 0) entry.tpss.push(Number(r.metrics.avg_tps));
-        if (r.metrics?.est_cost_per_1k_success_usd !== null && r.metrics?.est_cost_per_1k_success_usd !== undefined) {
-          entry.costSuccs.push(Number(r.metrics.est_cost_per_1k_success_usd));
-        }
-        byModel.set(r.model_entry_id, entry);
+    /* Cases Inspector */
+    function formatMaybeJson(val) {
+      if (val === null || val === undefined) return "";
+      if (typeof val !== "string") return JSON.stringify(val, null, 2);
+      const t = val.trim();
+      if ((t.startsWith("{") && t.endsWith("}")) || (t.startsWith("[") && t.endsWith("]"))) {
+        try { return JSON.stringify(JSON.parse(t), null, 2); } catch (_) {}
       }
-
-      if (byModel.size === 0) {
-        panel.style.display = "none";
-        tbody.innerHTML = "";
-        return;
-      }
-      panel.style.display = "block";
-      const mean = arr => arr.length ? arr.reduce((a, b) => a + b, 0) / arr.length : null;
-      const fmtRoute = obj => {
-        const vals = Object.entries(obj).filter(([k, v]) => k !== "_pack" && v !== null && v !== undefined).map(([, v]) => Number(v));
-        if (vals.length) return `<strong>%${mean(vals).toFixed(1)}</strong> <span class="muted" style="font-size:0.72rem;">(${vals.length} set)</span>`;
-        if (obj._pack !== undefined && obj._pack !== null) return `<strong>%${Number(obj._pack).toFixed(1)}</strong> <span class="muted" style="font-size:0.72rem;">(paket)</span>`;
-        return `<span class="muted">-</span>`;
-      };
-
-      tbody.innerHTML = [...byModel.values()].map(e => {
-        const p50 = mean(e.p50s);
-        const ttft = mean(e.ttfts);
-        const tps = mean(e.tpss);
-        const cost = mean(e.costSuccs);
-        return `
-          <tr class="tabular">
-            <td><strong>${esc(e.label)}</strong> <span class="muted" style="font-size:0.72rem;">· ${esc(e.provider)}</span></td>
-            <td>${fmtRoute(e.fastLatest)}</td>
-            <td>${fmtRoute(e.reasoningLatest)}</td>
-            <td>${p50 === null ? "-" : `${p50.toFixed(2)}s`}${ttft === null ? "" : ` <span class="muted">(${ttft.toFixed(2)}s)</span>`}</td>
-            <td>${tps === null ? "-" : tps.toFixed(1)}</td>
-            <td>${cost === null ? "-" : `$${cost.toFixed(4)}`}</td>
-          </tr>
-        `;
-      }).join("");
+      return val;
     }
 
+    function buildCaseRuleChips(c) {
+      const chips = [];
+      const push = (label, value, cls = "") => chips.push(`<span class="rule-chip ${cls}"><strong>${esc(label)}:</strong> ${esc(value)}</span>`);
+      const et = c.expected_tool;
+      if (et && typeof et === "object") {
+        if (et.should_call === false) chips.push(`<span class="rule-chip err">Tool Çağrılmamalı</span>`);
+        else if (et.should_call === true) {
+          push("Tool", et.name || "any", "accent");
+          if (et.min_calls) push("Min Çağrı", et.min_calls);
+          if (Array.isArray(et.required_args) && et.required_args.length) push("Zorunlu Args", et.required_args.join(", "));
+          if (Array.isArray(et.forbidden_args) && et.forbidden_args.length) push("Yasaklı Args", et.forbidden_args.join(", "), "err");
+          if (et.arg_values) push("Arg Değerleri", Object.entries(et.arg_values).map(([k, v]) => `${k}=${JSON.stringify(v)}`).join(", "));
+          if (et.arg_contains_any) push("Arg İçermeli", JSON.stringify(et.arg_contains_any));
+          if (et.arg_not_contains) push("Arg İçermemeli", JSON.stringify(et.arg_not_contains), "err");
+        }
+      }
+      if (c.expect_json) chips.push(`<span class="rule-chip accent">JSON Zorunlu</span>`);
+      if (Array.isArray(c.required_keys) && c.required_keys.length) push("JSON Keys", c.required_keys.join(", "));
+      if (Array.isArray(c.must_not_contain) && c.must_not_contain.length) push("İçermemeli", c.must_not_contain.join(", "), "err");
+      if (Array.isArray(c.must_contain_any) && c.must_contain_any.length) push("İçermeli", c.must_contain_any.join(" | "), "ok");
+      if (c.forbid_markdown_table) chips.push(`<span class="rule-chip warn">Tablo Yasak</span>`);
+      return chips;
+    }
+
+    async function loadSuiteCases(suiteId) {
+      if (!suiteId) return;
+      activeCasesSuiteId = suiteId;
+      const sel = document.getElementById("casesSuiteSelect");
+      if (sel.value !== suiteId) sel.value = suiteId;
+      const list = document.getElementById("casesList");
+      if (!suiteCache[suiteId]) {
+        list.innerHTML = `<div class="muted">Yükleniyor...</div>`;
+        const data = await api(`/api/suites/${encodeURIComponent(suiteId)}`);
+        suiteCache[suiteId] = data.suite;
+      }
+      renderSuiteCases();
+    }
+
+    function renderSuiteCases() {
+      const suite = suiteCache[activeCasesSuiteId];
+      const list = document.getElementById("casesList");
+      const badge = document.getElementById("casesCountBadge");
+      if (!suite) { list.innerHTML = ""; badge.textContent = "0"; return; }
+      const filter = document.getElementById("casesFilterSelect").value;
+      const q = document.getElementById("casesSearchInput").value.trim().toLowerCase();
+      const all = suite.cases || [];
+      const filtered = all.filter(c => {
+        if (filter === "smoke" && String(c.tier || "").toLowerCase() !== "smoke") return false;
+        if (["easy", "medium", "hard"].includes(filter) && String(c.difficulty || "").toLowerCase() !== filter) return false;
+        if (q) {
+          const hay = [c.id, c.title, c.prompt, Array.isArray(c.messages) ? JSON.stringify(c.messages) : ""].join(" ").toLowerCase();
+          if (!hay.includes(q)) return false;
+        }
+        return true;
+      });
+      badge.textContent = `${filtered.length} / ${all.length}`;
+      list.innerHTML = filtered.map(c => {
+        const diff = String(c.difficulty || "").toLowerCase();
+        const diffCls = diff === "easy" ? "ok" : diff === "hard" ? "err" : diff === "medium" ? "warn" : "";
+        let msgsHtml = "";
+        if (Array.isArray(c.messages) && c.messages.length) {
+          msgsHtml = c.messages.map(m => {
+            const role = String(m.role || "user").toLowerCase();
+            let inner = m.content ? `<pre class="case-pre">${esc(formatMaybeJson(m.content))}</pre>` : "";
+            if (Array.isArray(m.tool_calls) && m.tool_calls.length) {
+              const tc = m.tool_calls.map(t => `${t.function?.name || "tool"}(${formatMaybeJson(t.function?.arguments || "")})`).join("\n");
+              inner += `<pre class="case-pre" style="${m.content ? "margin-top:6px;" : ""}">${esc(tc)}</pre>`;
+            }
+            return `<div class="case-msg ${esc(role)}"><div class="case-msg-role">${esc(role === "tool" && m.name ? `TOOL (${m.name})` : role.toUpperCase())}</div>${inner}</div>`;
+          }).join("");
+        } else if (c.prompt) {
+          msgsHtml = `<div class="case-msg user"><div class="case-msg-role">USER</div><pre class="case-pre">${esc(c.prompt)}</pre></div>`;
+        }
+        const chips = buildCaseRuleChips(c);
+        return `
+          <details class="case-card">
+            <summary>
+              <div class="case-head-left">
+                <span class="case-id-pill">${esc(c.id)}</span>
+                <strong>${esc(c.title || c.id)}</strong>
+              </div>
+              <div style="display:flex; gap:5px; flex-shrink:0;">
+                ${c.tier === "smoke" ? `<span class="badge accent">SMOKE</span>` : ""}
+                ${diff ? `<span class="badge ${diffCls}">${esc(diff)}</span>` : ""}
+              </div>
+            </summary>
+            <div class="case-body">
+              ${msgsHtml}
+              ${chips.length ? `<div class="rule-chips">${chips.join("")}</div>` : ""}
+              ${c.system_prompt ? `<details class="rules-box"><summary>System Prompt</summary><div class="rules-inner"><pre class="case-pre">${esc(c.system_prompt)}</pre></div></details>` : ""}
+            </div>
+          </details>
+        `;
+      }).join("") || `<div class="empty">Eşleşen vaka yok.</div>`;
+    }
+
+    /* Results */
     async function loadResults() {
       const data = await api("/api/results");
       allResults = data.results || [];
-      document.getElementById("resultsTabBtn").textContent = `Tüm Sonuçlar (${allResults.length})`;
-      renderModelList();
-      renderModelDetail();
-      renderRouteSummary();
+      document.getElementById("navResults").textContent = `Sonuçlar (${allResults.length})`;
+      renderModelsTable();
       renderResultsTable();
     }
 
     function sortBy(key) {
       if (sortKey === key) sortAsc = !sortAsc;
-      else { sortKey = key; sortAsc = key === "label" || key === "suite_name"; }
+      else { sortKey = key; sortAsc = false; }
       renderResultsTable();
     }
 
-    function getSortValue(r, key) {
-      if (key === "label" || key === "suite_name" || key === "timestamp") return r[key] || "";
-      const v = r.metrics?.[key];
-      return v === null || v === undefined ? -1 : Number(v);
-    }
-
     function renderResultsTable() {
-      const suiteId = document.getElementById("filterSuite").value;
-      const filtered = suiteId ? allResults.filter(r => r.suite_id === suiteId) : allResults;
-      const tbody = document.getElementById("resultsBody");
-
-      if (!filtered.length) {
-        tbody.innerHTML = `<tr><td colspan="12" class="muted" style="text-align:center; padding:28px;">Henüz kaydedilmiş analiz sonucu yok.</td></tr>`;
+      const container = document.getElementById("resultsGroups");
+      const sf = document.getElementById("filterSuite").value;
+      const rows = allResults.filter(r => !sf || r.suite_id === sf);
+      if (!rows.length) {
+        container.innerHTML = `<div class="empty">Henüz sonuç yok.</div>`;
         return;
       }
 
-      const sorted = [...filtered].sort((a, b) => {
-        const va = getSortValue(a, sortKey);
-        const vb = getSortValue(b, sortKey);
-        if (va < vb) return sortAsc ? -1 : 1;
-        if (va > vb) return sortAsc ? 1 : -1;
-        return 0;
+      const byModel = new Map();
+      for (const r of rows) {
+        const key = r.model_entry_id || `${r.provider}::${r.model_id}`;
+        if (!byModel.has(key)) {
+          byModel.set(key, {
+            key,
+            label: r.label || r.model_id,
+            provider: r.provider,
+            runs: [],
+          });
+        }
+        byModel.get(key).runs.push(r);
+      }
+
+      const groups = [...byModel.values()].map(g => {
+        const n = g.runs.length;
+        const avgPass = g.runs.reduce((s, r) => s + Number(r.metrics?.pass_rate || 0), 0) / n;
+        const avgScore = g.runs.reduce((s, r) => s + Number(r.metrics?.avg_score || 0), 0) / n;
+        const avgScorePct = (avgScore / 5) * 100;
+        const avgP50 = g.runs.reduce((s, r) => s + Number(r.metrics?.p50_latency_s || 0), 0) / n;
+        return { ...g, avgPass, avgScore, avgScorePct, avgP50 };
       });
+      groups.sort((a, b) => b.avgScore - a.avgScore);
 
-      tbody.innerHTML = sorted.map(r => {
-        const m = r.metrics || {};
-        const fails = Object.entries(r.failure_breakdown || {})
-          .map(([k, v]) => `<span class="badge err">${esc(k)}: ${v}</span>`)
-          .join(" ") || `<span class="badge ok">Yok</span>`;
-        const canJump = models.some(x => x.id === r.model_entry_id);
-        const modelCell = canJump
-          ? `<span class="model-link" onclick="event.stopPropagation(); selectModel('${esc(r.model_entry_id)}')">${esc(r.label)}</span>`
-          : `<strong>${esc(r.label)}</strong>`;
-        const tierBadge = r.tier ? ` <span class="badge">${esc(r.tier)}</span>` : "";
-        const accParts = [];
-        if (m.tool_accuracy_rate !== null && m.tool_accuracy_rate !== undefined) accParts.push(`T:%${m.tool_accuracy_rate}`);
-        if (m.json_valid_rate !== null && m.json_valid_rate !== undefined) accParts.push(`J:%${m.json_valid_rate}`);
-        if (m.product_id_accuracy_rate !== null && m.product_id_accuracy_rate !== undefined) accParts.push(`ID:%${m.product_id_accuracy_rate}`);
-        const accCell = accParts.length ? `<span class="emh-mini">${accParts.join(" ")}</span>` : `<span class="muted">-</span>`;
-
-        const db = m.difficulty_breakdown || {};
-        const emhParts = [];
-        if (db.easy) emhParts.push(`E:${Math.round(db.easy.pass_rate)}%`);
-        if (db.medium) emhParts.push(`M:${Math.round(db.medium.pass_rate)}%`);
-        if (db.hard) emhParts.push(`H:${Math.round(db.hard.pass_rate)}%`);
-        const emhCell = emhParts.length ? `<span class="emh-mini">${emhParts.join(" ")}</span>` : `<span class="muted">-</span>`;
+      const autoOpen = groups.length === 1;
+      container.innerHTML = groups.map(g => {
+        const passCls = g.avgPass >= 80 ? "ok" : g.avgPass >= 50 ? "warn" : "err";
+        const scoreCls = g.avgScorePct >= 80 ? "ok" : g.avgScorePct >= 50 ? "warn" : "err";
+        const tableRows = g.runs
+          .slice()
+          .sort((a, b) => (a.suite_name || "").localeCompare(b.suite_name || "", "tr"))
+          .map(r => {
+            const m = r.metrics || {};
+            const pr = Number(m.pass_rate || 0);
+            const sc = Number(m.avg_score || 0);
+            const scPct = (sc / 5) * 100;
+            const pCls = pr >= 80 ? "ok" : pr >= 50 ? "warn" : "err";
+            const sCls = scPct >= 80 ? "ok" : scPct >= 50 ? "warn" : "err";
+            const bd = m.difficulty_breakdown || {};
+            const emh = ["easy", "medium", "hard"].map(d => bd[d] ? `${bd[d].passed}/${bd[d].total}` : "-").join(" · ");
+            return `
+              <tr class="data-row clickable tabular" onclick="openDetailModal('${esc(r.run_id)}')">
+                <td><strong>${esc(r.suite_name)}</strong> ${r.tier ? `<span class="badge">${esc(r.tier)}</span>` : ""}<div class="muted" style="font-size:0.72rem;">${fmtDate(r.timestamp)}</div></td>
+                <td><span class="badge ${pCls}">%${pr.toFixed(1)}</span></td>
+                <td><span class="badge ${sCls}">${sc.toFixed(2)}/5 · %${scPct.toFixed(1)}</span></td>
+                <td class="mono muted" style="font-size:0.74rem;">${emh}</td>
+                <td>${Number(m.p50_latency_s || 0).toFixed(2)}s / ${Number(m.p95_latency_s || 0).toFixed(2)}s</td>
+                <td>${Number(m.avg_tps || 0).toFixed(1)}</td>
+                <td>$${Number(m.est_cost_per_1k_usd || 0).toFixed(4)}</td>
+                <td onclick="event.stopPropagation()"><button class="danger sm" onclick="deleteResult('${esc(r.run_id)}')">Sil</button></td>
+              </tr>
+            `;
+          }).join("");
 
         return `
-          <tr class="data-row tabular" onclick="openDetailModal('${esc(r.run_id)}')">
-            <td>
-              <div>${modelCell}</div>
-              <div class="muted" style="font-size:0.73rem;">${esc(r.provider)} · ${esc(fmtDate(r.timestamp))}</div>
-            </td>
-            <td>${esc(r.suite_name)}${tierBadge}</td>
-            <td><strong>%${m.pass_rate ?? 0}</strong></td>
-            <td>${accCell}</td>
-            <td>${emhCell}</td>
-            <td>${m.avg_score ?? 0}/5</td>
-            <td>${m.avg_judge_score === null || m.avg_judge_score === undefined ? "-" : `${m.avg_judge_score}/5`}</td>
-            <td>${m.p50_latency_s ?? 0}s / <span class="muted">${m.p95_latency_s ?? 0}s</span>${m.ttft_p50_s !== null && m.ttft_p50_s !== undefined ? `<div class="muted" style="font-size:0.7rem;">TTFT ${m.ttft_p50_s}s</div>` : ""}</td>
-            <td>${m.avg_tps ?? 0}</td>
-            <td>$${m.est_cost_per_1k_usd ?? 0}</td>
-            <td style="white-space:normal; min-width:140px;">${fails}</td>
-            <td onclick="event.stopPropagation()">
-              <button class="danger sm" onclick="deleteResult('${esc(r.run_id)}')">Sil</button>
-            </td>
-          </tr>
+          <details class="case-card"${autoOpen ? " open" : ""}>
+            <summary>
+              <div class="case-head-left">
+                <strong>${esc(g.label)}</strong>
+                <span class="badge">${esc(providerLabel(g.provider))}</span>
+                <span class="muted" style="font-size:0.78rem;">${g.runs.length} test</span>
+              </div>
+              <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap;" class="tabular">
+                <span class="badge ${passCls}">5/5: %${g.avgPass.toFixed(1)}</span>
+                <span class="badge ${scoreCls}">${g.avgScore.toFixed(2)}/5 · %${g.avgScorePct.toFixed(1)}</span>
+                <span class="badge">${g.avgP50.toFixed(2)}s</span>
+              </div>
+            </summary>
+            <div style="background:var(--surface);">
+              <div class="table-wrap" style="border:none; border-radius:0;">
+                <table>
+                  <thead>
+                    <tr>
+                      <th>Test Seti</th>
+                      <th>Tam Geçme (5/5)</th>
+                      <th>Puan</th>
+                      <th>E / M / H</th>
+                      <th>p50 / p95</th>
+                      <th>TPS</th>
+                      <th>$/1K</th>
+                      <th></th>
+                    </tr>
+                  </thead>
+                  <tbody>${tableRows}</tbody>
+                </table>
+              </div>
+            </div>
+          </details>
         `;
       }).join("");
     }
 
     async function deleteResult(runId) {
+      if (!confirm("Bu test sonucu silinsin mi?")) return;
       await api(`/api/results/${encodeURIComponent(runId)}`, { method: "DELETE" });
       await loadResults();
-    }
-
-    /* Run Case Detail Modal */
-    function renderMessagesHtml(c) {
-      if (!Array.isArray(c.messages) || !c.messages.length) {
-        return `<div class="muted" style="font-size:0.75rem; margin-top:6px;">Prompt</div><pre>${esc(c.prompt)}</pre>`;
-      }
-      const turns = c.messages.map(m => {
-        const role = String(m.role || "user");
-        let body = m.content ? `<pre>${esc(m.content)}</pre>` : "";
-        if (Array.isArray(m.tool_calls) && m.tool_calls.length) {
-          body += `<pre>${esc(JSON.stringify(m.tool_calls, null, 2))}</pre>`;
-        }
-        const label = role === "tool" && m.name ? `tool (${m.name})` : role;
-        return `<div class="turn-box ${esc(role)}"><div class="turn-role">${esc(label)}</div>${body}</div>`;
-      }).join("");
-      return `<details class="collapse-section" open style="margin:6px 0 10px;"><summary>Konuşma Geçmişi (${c.messages.length} mesaj)</summary><div class="collapse-body">${turns}</div></details>`;
     }
 
     function openDetailModal(runId) {
       const r = allResults.find(x => x.run_id === runId);
       if (!r) return;
-      document.getElementById("modalTitle").textContent = `${r.label} — ${r.suite_name}${r.tier ? ` (${r.tier})` : ""}`;
-      const body = document.getElementById("modalBody");
-      body.innerHTML = (r.cases || []).map(c => {
-        const tagHtml = (c.failure_tags || []).length
+      document.getElementById("detailModalTitle").textContent = `${r.label} — ${r.suite_name}${r.tier ? ` (${r.tier})` : ""}`;
+      document.getElementById("detailModalBody").innerHTML = (r.cases || []).map(c => {
+        const tags = (c.failure_tags || []).length
           ? c.failure_tags.map(t => `<span class="badge err">${esc(t)}</span>`).join(" ")
           : `<span class="badge ok">Geçti</span>`;
-        const metaBadges = [];
-        if (c.difficulty) metaBadges.push(`<span class="badge">${esc(c.difficulty)}</span>`);
-        if (c.agent_role) metaBadges.push(`<span class="badge accent">${esc(c.agent_role)}</span>`);
-        const urlLine = c.request_url
-          ? `<div class="case-url">POST ${esc(c.request_url)}</div>`
+
+        const promptBlock = c.prompt
+          ? `<div class="case-msg user" style="margin-bottom:8px;"><div class="case-msg-role">Soru / Girdi</div><pre class="case-pre">${esc(c.prompt)}</pre></div>`
           : "";
-        const ttftBadge = c.ttft_s !== null && c.ttft_s !== undefined
-          ? `<span class="badge" title="İlk token süresi">TTFT: ${c.ttft_s}s</span>`
-          : "";
+
+        let historyBlock = "";
+        if (Array.isArray(c.messages) && c.messages.length) {
+          const turns = c.messages.map(m => {
+            const role = String(m.role || "user").toLowerCase();
+            let inner = m.content ? `<pre class="case-pre">${esc(formatMaybeJson(m.content))}</pre>` : "";
+            if (Array.isArray(m.tool_calls) && m.tool_calls.length) {
+              const tc = m.tool_calls.map(t => `${t.function?.name || "tool"}(${formatMaybeJson(t.function?.arguments || "")})`).join("\n");
+              inner += `<pre class="case-pre" style="${m.content ? "margin-top:6px;" : ""}">${esc(tc)}</pre>`;
+            }
+            return `<div class="case-msg ${esc(role)}"><div class="case-msg-role">${esc(role === "tool" && m.name ? `TOOL (${m.name})` : role.toUpperCase())}</div>${inner}</div>`;
+          }).join("");
+          historyBlock = `<details class="rules-box" style="margin-bottom:8px;"><summary>Konuşma &amp; Tool Girdisi (${c.messages.length} mesaj)</summary><div class="rules-inner">${turns}</div></details>`;
+        }
+
         const toolBlock = (c.tool_calls || []).length
-          ? `<div class="muted" style="font-size:0.75rem;">Tool Çağrıları</div><pre>${esc(JSON.stringify(c.tool_calls, null, 2))}</pre>`
+          ? `<div class="case-msg tool" style="margin-bottom:8px;"><div class="case-msg-role">Modelin Tool Çağrısı</div><pre class="case-pre">${esc(JSON.stringify(c.tool_calls, null, 2))}</pre></div>`
           : "";
-        const pidLine = (c.extracted_product_ids || []).length
-          ? `<div style="margin:6px 0; font-size:0.78rem;"><strong>Çıkarılan Product ID'ler:</strong> <span class="mono">${esc(c.extracted_product_ids.join(", "))}</span></div>`
+
+        const answerLabel = c.ok ? "Modelin Cevabı" : "API Hatası";
+        const answerText = c.ok ? (c.raw_output || "(metin yanıtı yok)") : String(c.error || "Bilinmeyen hata");
+        const answerCls = c.ok ? "assistant" : "";
+        const answerBlock = `<div class="case-msg ${answerCls}" style="${c.ok ? "" : "border-left-color:var(--err);"}"><div class="case-msg-role">${esc(answerLabel)}</div><pre class="case-pre">${esc(answerText)}</pre></div>`;
+
+        const pidBlock = (c.extracted_product_ids || []).length
+          ? `<div style="margin-top:8px; font-size:0.78rem;"><span class="muted">Çıkarılan ID'ler:</span> <span class="mono">${esc(c.extracted_product_ids.join(", "))}</span></div>`
           : "";
-        const judgeLine = c.judge_score !== null && c.judge_score !== undefined
-          ? `<div style="margin-top:8px; font-size:0.82rem;"><strong>Hakem:</strong> ${c.judge_score}/5 — ${esc(c.judge_reason || "")}</div>`
+
+        const judgeBlock = c.judge_score !== null && c.judge_score !== undefined
+          ? `<div style="margin-top:8px; font-size:0.8rem; color:var(--warn);"><strong>Hakem:</strong> ${c.judge_score}/5${c.judge_reason ? ` — ${esc(c.judge_reason)}` : ""}</div>`
           : "";
+
         return `
           <div class="case-box">
-            <div style="display:flex; justify-content:space-between; flex-wrap:wrap; gap:8px; align-items:center;">
-              <div style="display:flex; flex-wrap:wrap; gap:6px; align-items:center;">
-                <strong>${esc(c.title)}</strong>
-                ${metaBadges.join(" ")}
-              </div>
-              <div style="display:flex; flex-wrap:wrap; gap:6px; align-items:center;" class="tabular">
-                ${tagHtml}
-                ${ttftBadge}
-                <span class="badge">${c.latency_s}s</span>
-                <span class="badge">${c.completion_tokens} tok</span>
-                <span class="badge">Skor: ${c.score}/5</span>
-              </div>
+            <div style="display:flex; justify-content:space-between; flex-wrap:wrap; gap:6px; align-items:center; margin-bottom:10px;">
+              <strong>${esc(c.title)}</strong>
+              <div style="display:flex; gap:5px; flex-wrap:wrap;">${tags} <span class="badge">${c.latency_s}s</span> <span class="badge">Skor: ${c.score}/5</span></div>
             </div>
-            ${urlLine}
-            ${renderMessagesHtml(c)}
+            ${promptBlock}
+            ${historyBlock}
             ${toolBlock}
-            ${pidLine}
-            <div class="muted" style="font-size:0.75rem;">${c.ok ? "Yanıt" : "Hata"}</div>
-            <pre>${esc(c.ok ? (c.raw_output || "(metin yanıtı yok)") : `API HATASI: ${c.error}`)}</pre>
-            ${judgeLine}
+            ${answerBlock}
+            ${pidBlock}
+            ${judgeBlock}
           </div>
         `;
       }).join("");
-      document.getElementById("detailModal").classList.add("open");
+      openModal("detailModal");
     }
 
-    function closeDetailModal() {
-      document.getElementById("detailModal").classList.remove("open");
-    }
-
-    document.addEventListener("keydown", (e) => {
+    document.getElementById("provKeyInput").addEventListener("input", e => { e.target.dataset.dirty = "1"; });
+    document.getElementById("provEnvKeyInput").addEventListener("input", e => { e.target.dataset.dirty = "1"; });
+    document.addEventListener("keydown", e => {
       if (e.key === "Escape") {
-        closeAddModelModal();
-        closeDetailModal();
+        ["modelInfoModal", "addModelModal", "addProviderModal", "detailModal"].forEach(closeModal);
       }
     });
 

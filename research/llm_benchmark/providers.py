@@ -11,7 +11,7 @@ from typing import Any
 from dotenv import dotenv_values
 from openai import OpenAI
 
-PROVIDERS: dict[str, dict[str, Any]] = {
+BUILTIN_PROVIDERS: dict[str, dict[str, Any]] = {
     "openrouter": {
         "key": "openrouter",
         "label": "OpenRouter",
@@ -56,6 +56,7 @@ PROVIDERS: dict[str, dict[str, Any]] = {
         "env_key": "GOOGLE_API_KEY",
         "default_headers": {},
         "examples": [
+            "gemma-4-26b-a4b-it",
             "gemini-2.5-flash",
             "gemma-3-4b-it",
         ],
@@ -72,6 +73,121 @@ PROVIDERS: dict[str, dict[str, Any]] = {
         ],
     },
 }
+
+PROVIDERS_PATH = Path(__file__).resolve().parent / "providers.json"
+PROVIDERS: dict[str, dict[str, Any]] = {k: dict(v) for k, v in BUILTIN_PROVIDERS.items()}
+
+
+def _write_providers_atomic(data: dict[str, dict[str, Any]]) -> None:
+    tmp = PROVIDERS_PATH.with_suffix(".json.tmp")
+    tmp.write_text(json.dumps(list(data.values()), ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    os.replace(tmp, PROVIDERS_PATH)
+
+
+def sync_providers() -> dict[str, dict[str, Any]]:
+    """Load providers from providers.json (seeding from BUILTIN_PROVIDERS on first run)."""
+    loaded: dict[str, dict[str, Any]] = {}
+    if PROVIDERS_PATH.exists():
+        try:
+            raw = json.loads(PROVIDERS_PATH.read_text(encoding="utf-8"))
+        except (OSError, json.JSONDecodeError):
+            raw = []
+        if isinstance(raw, list):
+            for item in raw:
+                if not isinstance(item, dict):
+                    continue
+                key = str(item.get("key") or "").strip().lower()
+                base_url = str(item.get("base_url") or "").strip()
+                env_key = str(item.get("env_key") or "").strip()
+                if not key or not base_url or not env_key:
+                    continue
+                loaded[key] = {
+                    "key": key,
+                    "label": str(item.get("label") or key).strip(),
+                    "base_url": base_url,
+                    "env_key": env_key,
+                    "default_headers": dict(item.get("default_headers") or {}),
+                    "examples": [str(x).strip() for x in (item.get("examples") or []) if str(x).strip()],
+                }
+    else:
+        loaded = {k: dict(v) for k, v in BUILTIN_PROVIDERS.items()}
+        _write_providers_atomic(loaded)
+
+    PROVIDERS.clear()
+    PROVIDERS.update(loaded)
+    return PROVIDERS
+
+
+def upsert_provider(payload: dict[str, Any]) -> dict[str, Any]:
+    """Create or update an OpenAI-compatible provider entry in providers.json."""
+    sync_providers()
+    key = str(payload.get("key") or "").strip().lower()
+    if not key or not all(ch.isalnum() or ch in "-_" for ch in key):
+        raise ValueError("Provider key sadece küçük harf, rakam, '-' ve '_' içerebilir.")
+    label = str(payload.get("label") or key).strip()
+    base_url = str(payload.get("base_url") or "").strip()
+    if not base_url.startswith(("http://", "https://")):
+        raise ValueError("Base URL http:// veya https:// ile başlamalıdır.")
+    env_key = str(payload.get("env_key") or f"{key.upper().replace('-', '_')}_API_KEY").strip().upper()
+    raw_examples = payload.get("examples")
+    if isinstance(raw_examples, str):
+        examples = [x.strip() for x in raw_examples.split(",") if x.strip()]
+    elif isinstance(raw_examples, list):
+        examples = [str(x).strip() for x in raw_examples if str(x).strip()]
+    else:
+        examples = list((PROVIDERS.get(key) or {}).get("examples") or [])
+
+    entry = {
+        "key": key,
+        "label": label,
+        "base_url": base_url,
+        "env_key": env_key,
+        "default_headers": dict((PROVIDERS.get(key) or {}).get("default_headers") or {}),
+        "examples": examples,
+    }
+    PROVIDERS[key] = entry
+    _write_providers_atomic(PROVIDERS)
+    return entry
+
+
+def delete_provider(key: str) -> bool:
+    """Delete a provider entry from providers.json."""
+    sync_providers()
+    norm = str(key or "").strip().lower()
+    if norm not in PROVIDERS:
+        return False
+    del PROVIDERS[norm]
+    _write_providers_atomic(PROVIDERS)
+    return True
+
+
+def save_env_key(env_path: Path, env_key: str, value: str) -> None:
+    """Upsert a single KEY=VALUE entry in .env without touching other secrets."""
+    clean_key = str(env_key or "").strip()
+    clean_val = str(value or "").strip()
+    if not clean_key or not clean_val:
+        return
+    lines: list[str] = []
+    if env_path.exists():
+        lines = env_path.read_text(encoding="utf-8").splitlines()
+    updated = False
+    out: list[str] = []
+    for line in lines:
+        stripped = line.strip()
+        if stripped and not stripped.startswith("#") and "=" in stripped:
+            k = stripped.split("=", 1)[0].strip()
+            if k == clean_key:
+                out.append(f"{clean_key}={clean_val}")
+                updated = True
+                continue
+        out.append(line)
+    if not updated:
+        out.append(f"{clean_key}={clean_val}")
+    env_path.parent.mkdir(parents=True, exist_ok=True)
+    env_path.write_text("\n".join(out) + "\n", encoding="utf-8")
+
+
+sync_providers()
 
 
 def load_provider_env(env_path: Path) -> dict[str, str]:
@@ -96,6 +212,7 @@ def load_provider_env(env_path: Path) -> dict[str, str]:
 
 def get_provider_statuses(env_path: Path) -> list[dict[str, Any]]:
     """Return provider metadata with configured boolean (never exposes secret values)."""
+    sync_providers()
     env = load_provider_env(env_path)
     statuses: list[dict[str, Any]] = []
     for meta in PROVIDERS.values():

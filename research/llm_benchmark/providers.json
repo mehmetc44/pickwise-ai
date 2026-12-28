@@ -1,0 +1,62 @@
+[
+  {
+    "key": "openrouter",
+    "label": "OpenRouter",
+    "base_url": "https://openrouter.ai/api/v1",
+    "env_key": "OPENROUTER_API_KEY",
+    "default_headers": {
+      "HTTP-Referer": "http://localhost:8787",
+      "X-Title": "LLM Benchmark Studio"
+    },
+    "examples": [
+      "liquid/lfm-3-1.7b:free",
+      "google/gemma-3-4b-it:free",
+      "google/gemma-4-26b-a4b-it:free"
+    ]
+  },
+  {
+    "key": "groq",
+    "label": "Groq",
+    "base_url": "https://api.groq.com/openai/v1",
+    "env_key": "GROQ_API_KEY",
+    "default_headers": {},
+    "examples": [
+      "llama-3.1-8b-instant",
+      "llama-3.3-70b-versatile"
+    ]
+  },
+  {
+    "key": "deepseek",
+    "label": "DeepSeek",
+    "base_url": "https://api.deepseek.com",
+    "env_key": "DEEPSEEK_API_KEY",
+    "default_headers": {},
+    "examples": [
+      "deepseek-chat",
+      "deepseek-reasoner"
+    ]
+  },
+  {
+    "key": "google",
+    "label": "Google AI Studio",
+    "base_url": "https://generativelanguage.googleapis.com/v1beta/openai/",
+    "env_key": "GOOGLE_API_KEY",
+    "default_headers": {},
+    "examples": [
+      "gemma-4-26b-a4b-it",
+      "gemini-2.5-flash",
+      "gemma-3-4b-it"
+    ]
+  },
+  {
+    "key": "nvidia",
+    "label": "NVIDIA NIM",
+    "base_url": "https://integrate.api.nvidia.com/v1",
+    "env_key": "NVIDIA_API_KEY",
+    "default_headers": {},
+    "examples": [
+      "google/gemma-4-26b-a4b-it",
+      "meta/llama-3.1-8b-instruct"
+    ]
+  }
+]

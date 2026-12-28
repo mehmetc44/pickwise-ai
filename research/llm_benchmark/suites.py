@@ -27,23 +27,9 @@ _DIFFICULTY_ORDER = ("easy", "medium", "hard")
 
 _PACK_DEFS = (
     {
-        "id": "pack_fast",
-        "name": "Fast Route Paketi",
-        "description": "Alışveriş Karar (Shopping Decision) ve Hız/Verimlilik setlerinin tamamı.",
-        "target_route": "fast",
-        "agent_role": "fast_pack",
-    },
-    {
-        "id": "pack_reasoning",
-        "name": "Reasoning Route Paketi",
-        "description": "Arama aracı, kombin planlama, grounding yanıt ve Türkçe NLU setlerinin tamamı.",
-        "target_route": "reasoning",
-        "agent_role": "reasoning_pack",
-    },
-    {
         "id": "pack_all",
-        "name": "Tüm Benchmark Paketi",
-        "description": "Tüm PickWise üretim hizalı setlerin birleştirilmiş tam değerlendirmesi.",
+        "name": "Tüm Setler",
+        "description": "4 PickWise test setinin tamamı.",
         "target_route": "both",
         "agent_role": "all",
     },
