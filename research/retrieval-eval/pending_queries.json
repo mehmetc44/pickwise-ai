@@ -1,0 +1,401 @@
+[
+  {
+    "id": "q01",
+    "bucket": "exact",
+    "query": "saç örgüsü dokulu balıkçı yaka yün karışımlı erkek kazak",
+    "note": "Saç örgüsü + balıkçı yaka + yün/triko erkek kazaklar"
+  },
+  {
+    "id": "q02",
+    "bucket": "exact",
+    "query": "yüksek bel geniş paça kumaş pantolon",
+    "note": "Kumaş pantolon, yüksek bel ve geniş paça/wide leg"
+  },
+  {
+    "id": "q03",
+    "bucket": "exact",
+    "query": "kruvaze düğmeli tüvit blazer ceket",
+    "note": "Kruvaze veya tüvit dokulu blazer ceketler"
+  },
+  {
+    "id": "q04",
+    "bucket": "exact",
+    "query": "üç iplik şardonlu fermuarlı kapüşonlu sweatshirt",
+    "note": "Fermuarlı/kapüşonlu kalın şardonlu sweatshirt"
+  },
+  {
+    "id": "q05",
+    "bucket": "exact",
+    "query": "suni deri midi kalem etek",
+    "note": "Deri görünümlü midi boy kalem etek"
+  },
+  {
+    "id": "q06",
+    "bucket": "exact",
+    "query": "fitilli kadife kışlık erkek şişme mont",
+    "note": "Şişme mont, özellikle kadife/fitilli veya kalın kışlık"
+  },
+  {
+    "id": "q07",
+    "bucket": "exact",
+    "query": "kaşkorse v yaka uzun kollu tişört",
+    "note": "Kaşkorse dokulu V yaka uzun kollu tişört"
+  },
+  {
+    "id": "q08",
+    "bucket": "exact",
+    "query": "yün karışımlı düğmeli triko hırka",
+    "note": "Düğmeli triko hırka, yün karışımlı öncelikli"
+  },
+  {
+    "id": "q09",
+    "bucket": "exact",
+    "query": "slim fit uzun kollu pamuklu erkek gömlek",
+    "note": "Slim fit ve pamuklu erkek gömlekler"
+  },
+  {
+    "id": "q10",
+    "bucket": "exact",
+    "query": "düğmeli kısa kollu pamuklu erkek polo tişört",
+    "note": "Kısa kollu, düğmeli pike veya triko erkek polo tişört"
+  },
+  {
+    "id": "q11",
+    "bucket": "exact",
+    "query": "beli lastikli cepli oversize eşofman altı",
+    "note": "Rahat/oversize, beli lastikli eşofman altı"
+  },
+  {
+    "id": "q12",
+    "bucket": "exact",
+    "query": "suni kürk yakalı suni deri ceket",
+    "note": "Kürk yaka detaylı suni deri ceket"
+  },
+  {
+    "id": "q13",
+    "bucket": "exact",
+    "query": "pileli midi boy yüksek bel etek",
+    "note": "Pile detaylı midi boy etek"
+  },
+  {
+    "id": "q14",
+    "bucket": "semantic",
+    "query": "tok duran sarkmayan erkek örgü kazak",
+    "note": "Kalın/tok duran örgü dokulu erkek kazakları"
+  },
+  {
+    "id": "q15",
+    "bucket": "semantic",
+    "query": "kışlık kayağa gitmelik sıcak tutan mont",
+    "note": "Kalın, şişme/kapüşonlu, soğuğa dayanıklı kışlık mont"
+  },
+  {
+    "id": "q16",
+    "bucket": "semantic",
+    "query": "resmi ofis stili sade düz şık gömlek",
+    "category": "Gömlek",
+    "note": "İş/ofis stiline uygun sade, düz, profesyonel gömlekler"
+  },
+  {
+    "id": "q17",
+    "bucket": "semantic",
+    "query": "akşam davetinde giyilecek zarif uzun abiye elbise",
+    "note": "Davet/gece kullanımına uygun uzun abiye elbise"
+  },
+  {
+    "id": "q18",
+    "bucket": "semantic",
+    "query": "ofiste günlük kullanıma uygun rahat kumaş pantolon",
+    "note": "İş/ofis stiline uygun düz kumaş pantolon"
+  },
+  {
+    "id": "q19",
+    "bucket": "semantic",
+    "query": "soğuk havalarda sıcak tutacak yumuşak kışlık atkı",
+    "note": "Kalın/örgü/yumuşak kışlık atkılar"
+  },
+  {
+    "id": "q20",
+    "bucket": "semantic",
+    "query": "hafta sonu kahve buluşması için rahat bol kot pantolon",
+    "note": "Wide leg / baggy / relaxed günlük jean pantolon"
+  },
+  {
+    "id": "q21",
+    "bucket": "semantic",
+    "query": "klasik sade zamansız erkek triko kazak",
+    "gender": "Erkek",
+    "category": "Kazak & Süveter",
+    "note": "Erkek, sade/klasik kesim zamansız triko kazaklar"
+  },
+  {
+    "id": "q22",
+    "bucket": "semantic",
+    "query": "omuzda taşınabilen günlük büyük kadın çantası",
+    "note": "Günlük omuz/tote/büyük kadın çantaları"
+  },
+  {
+    "id": "q23",
+    "bucket": "semantic",
+    "query": "yaz sıcağında terletmeyen hafif rahat şort",
+    "note": "İnce, pamuklu/keten/viskon yazlık rahat şort"
+  },
+  {
+    "id": "q24",
+    "bucket": "semantic",
+    "query": "spor salonuna ve yürüyüşe uygun esnek tayt",
+    "note": "Spor/aktif giyim esnek taytlar"
+  },
+  {
+    "id": "q25",
+    "bucket": "semantic",
+    "query": "şık akşam yemeği için feminen mini elbise",
+    "note": "Şık/davet veya gece yemeğine uygun mini elbise"
+  },
+  {
+    "id": "q26",
+    "bucket": "semantic",
+    "query": "günlük sokak stili oversize sweatshirt",
+    "note": "Rahat/oversize sweatshirt modelleri"
+  },
+  {
+    "id": "q27",
+    "bucket": "semantic",
+    "query": "yağmurlu serin sonbahar günleri için şık ceket",
+    "note": "Mevsimlik/sonbaharlık dış giyim veya blazer/suni deri ceket"
+  },
+  {
+    "id": "q28",
+    "bucket": "filtered",
+    "query": "kışlık şişme mont",
+    "gender": "Erkek",
+    "category": "Mont",
+    "colors": [
+      "Siyah"
+    ],
+    "size": "L",
+    "note": "Siyah, L beden erkek mont"
+  },
+  {
+    "id": "q29",
+    "bucket": "filtered",
+    "query": "ofis kumaş pantolon",
+    "gender": "Kadın",
+    "category": "Pantolon",
+    "colors": [
+      "Lacivert"
+    ],
+    "size": "38",
+    "note": "Lacivert, 38 beden kadın kumaş pantolon"
+  },
+  {
+    "id": "q30",
+    "bucket": "filtered",
+    "query": "düz basic tişört",
+    "gender": "Erkek",
+    "category": "Tişört",
+    "colors": [
+      "Beyaz",
+      "Ekru"
+    ],
+    "size": "M",
+    "max_price": 800,
+    "note": "Beyaz/Ekru, M beden, 800 TL altı erkek tişört"
+  },
+  {
+    "id": "q31",
+    "bucket": "filtered",
+    "query": "klasik blazer ceket",
+    "gender": "Kadın",
+    "category": "Blazer Ceket",
+    "colors": [
+      "Siyah",
+      "Lacivert"
+    ],
+    "size": "38",
+    "min_price": 1000,
+    "max_price": 2500,
+    "note": "Siyah/Lacivert, 38 beden, 1000–2500 TL kadın blazer"
+  },
+  {
+    "id": "q32",
+    "bucket": "filtered",
+    "query": "omuz çantası",
+    "gender": "Kadın",
+    "category": "Çanta",
+    "colors": [
+      "Taba",
+      "Kahve"
+    ],
+    "max_price": 1800,
+    "note": "Taba/Kahve, 1800 TL altı kadın omuz çantası"
+  },
+  {
+    "id": "q33",
+    "bucket": "tricky",
+    "query": "düz desensiz siyah bluz",
+    "gender": "Kadın",
+    "category": "Bluz",
+    "colors": [
+      "Siyah"
+    ],
+    "note": "TUZAK: Puantiyeli, çiçekli, baskılı veya taşlı OLMAMALI; sadece düz sade siyah bluz"
+  },
+  {
+    "id": "q34",
+    "bucket": "tricky",
+    "query": "mini kot etek",
+    "gender": "Kadın",
+    "category": "Etek",
+    "note": "TUZAK: Şort veya pantolon değil, gerçek mini kot etek seç"
+  },
+  {
+    "id": "q35",
+    "bucket": "tricky",
+    "query": "baskısız sade beyaz tişört",
+    "gender": "Erkek",
+    "category": "Tişört",
+    "colors": [
+      "Beyaz"
+    ],
+    "note": "TUZAK: Yazılı/baskılı/logolu olanları ele, düz basic beyaz tişört seç"
+  },
+  {
+    "id": "q36",
+    "bucket": "tricky",
+    "query": "iş görüşmesi sade düz gömlek",
+    "gender": "Kadın",
+    "category": "Gömlek",
+    "note": "TUZAK: Fırfırlı, puantiyeli, payetli veya transparan gece gömleği OLMAMALI"
+  },
+  {
+    "id": "q37",
+    "bucket": "tricky",
+    "query": "kışlık kalın bere",
+    "filter_kids": true,
+    "note": "TUZAK: Cinsiyetsiz yetişkin sorgusu — çocuk/bebek bere OLMAMALI"
+  },
+  {
+    "id": "q38",
+    "bucket": "tricky",
+    "query": "siyah fermuarlı sweatshirt",
+    "filter_kids": true,
+    "note": "TUZAK: Cinsiyetsiz yetişkin sorgusu — çocuk/bebek ürünü OLMAMALI"
+  },
+  {
+    "id": "q39",
+    "bucket": "tricky",
+    "query": "süet görünümlü omuz çantası",
+    "gender": "Kadın",
+    "category": "Çanta",
+    "note": "TUZAK: Süet dokulu/görünümlü omuz çantası; sırt çantası veya cüzdan OLMAMALI"
+  },
+  {
+    "id": "q40",
+    "bucket": "tricky",
+    "query": "fermuarsız kapüşonsuz düz erkek sweatshirt",
+    "gender": "Erkek",
+    "category": "Sweatshirt",
+    "note": "OLUMSUZ TUZAK: Fermuarlı veya kapüşonlu OLMAMALI; sadece düz fermuarsız/kapüşonsuz erkek sweatshirt"
+  },
+  {
+    "id": "q41",
+    "bucket": "tricky",
+    "query": "desensiz çizgisiz erkek gömlek",
+    "gender": "Erkek",
+    "category": "Gömlek",
+    "note": "OLUMSUZ TUZAK: Çizgili, kareli, ekose veya baskılı OLMAMALI; tamamen düz erkek gömlek"
+  },
+  {
+    "id": "q42",
+    "bucket": "tricky",
+    "query": "düğmesiz fermuarsız kadın hırka",
+    "gender": "Kadın",
+    "category": "Hırka",
+    "note": "OLUMSUZ TUZAK: Düğmeli veya fermuarlı OLMAMALI; önü açık/kuşaklı kadın hırka"
+  },
+  {
+    "id": "q43",
+    "bucket": "tricky",
+    "query": "yırtmaçsız midi etek",
+    "gender": "Kadın",
+    "category": "Etek",
+    "note": "OLUMSUZ TUZAK: Yırtmaçlı OLMAMALI; yırtmaçsız sade midi etek"
+  },
+  {
+    "id": "q44",
+    "bucket": "tricky",
+    "query": "kapüşonsuz kışlık kadın mont",
+    "gender": "Kadın",
+    "category": "Mont",
+    "note": "OLUMSUZ TUZAK: Kapüşonlu OLMAMALI; dik/klasik yaka kapüşonsuz kadın mont"
+  },
+  {
+    "id": "q45",
+    "bucket": "tricky",
+    "query": "baskısız desensiz kadın tişört",
+    "gender": "Kadın",
+    "category": "Tişört",
+    "note": "OLUMSUZ TUZAK: Baskılı, yazılı, çiçekli veya taşlı OLMAMALI; tamamen düz basic kadın tişört"
+  },
+  {
+    "id": "q46",
+    "bucket": "tricky",
+    "query": "triko elbise",
+    "note": "KELİME ÇAKIŞMASI: Kazak veya hırka değil, gerçek triko elbise"
+  },
+  {
+    "id": "q47",
+    "bucket": "tricky",
+    "query": "kemerli elbise",
+    "note": "KELİME ÇAKIŞMASI: Aksesuar kemer değil, kemer detaylı elbise"
+  },
+  {
+    "id": "q48",
+    "bucket": "tricky",
+    "query": "kot ceket",
+    "note": "KELİME ÇAKIŞMASI: Kot pantolon veya kot şort değil, gerçek kot/denim ceket"
+  },
+  {
+    "id": "q49",
+    "bucket": "tricky",
+    "query": "boğazlı erkek kazak",
+    "note": "EŞANLAM: Katalogda 'Balıkçı Yaka' geçebilir; boğazlı/balıkçı yaka erkek kazak"
+  },
+  {
+    "id": "q50",
+    "bucket": "tricky",
+    "query": "erkek hoodie",
+    "note": "EŞANLAM: Katalogda 'Sweatshirt' olarak geçer; kapüşonlu erkek sweatshirt"
+  },
+  {
+    "id": "q51",
+    "bucket": "tricky",
+    "query": "ispanyol paça kadın jean",
+    "note": "EŞANLAM: Flare/Bootcut/İspanyol paça kadın kot pantolon"
+  },
+  {
+    "id": "q52",
+    "bucket": "tricky",
+    "query": "sardonlu kapsonlu erkek swetshirt",
+    "note": "YAZIM HATASI / ASCII: Türkçe karakter olmadan ve yazım hatasıyla şardonlu kapüşonlu erkek sweatshirt"
+  },
+  {
+    "id": "q53",
+    "bucket": "tricky",
+    "query": "uzun kollu mini elbise",
+    "note": "ÇİFT KISIT: Hem uzun kollu hem mini boy kadın elbise"
+  },
+  {
+    "id": "q54",
+    "bucket": "tricky",
+    "query": "yüzde yüz pamuklu erkek tişört",
+    "note": "KUMAŞ HASSASİYETİ: Kumaşında gerçekten %100 Pamuk yazan erkek tişörtler"
+  },
+  {
+    "id": "q55",
+    "bucket": "tricky",
+    "query": "keten karışımlı yazlık erkek gömlek",
+    "note": "KUMAŞ HASSASİYETİ: Kumaşında keten içeren yazlık erkek gömlekler"
+  }
+]

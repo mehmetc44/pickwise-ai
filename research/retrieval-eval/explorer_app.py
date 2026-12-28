@@ -1,555 +1,501 @@
-"""Lab Görsel Arama Gezgini & Golden Test Seti Oluşturucu (Streamlit)."""
+"""PickWise Live PostgreSQL Hybrid Search & 50-Query Labeling Workbench (Streamlit)."""
 
 from __future__ import annotations
 
 import json
 import sys
 from pathlib import Path
+from typing import Any
 
-import matplotlib.pyplot as plt
-import numpy as np
 import pandas as pd
 import streamlit as st
-import torch
-from rank_bm25 import BM25Okapi
-from sentence_transformers import SentenceTransformer
 
-REPO_ROOT = Path(__file__).resolve().parents[2]
-_SHARED_BASE = REPO_ROOT if (REPO_ROOT / "shared" / "retrieval").exists() else (REPO_ROOT / "archive")
-if str(_SHARED_BASE) not in sys.path:
-    sys.path.insert(0, str(_SHARED_BASE))
+_HERE = Path(__file__).resolve().parent
+if str(_HERE) not in sys.path:
+    sys.path.insert(0, str(_HERE))
 
-from shared.retrieval import (
-    AVAILABLE_RERANKERS,
-    RRF_MODES,
-    build_bm25_text,
-    build_embedding_text,
-    build_reranker_text,
-    encode_texts,
-    load_embedder,
-    load_reranker as load_shared_reranker,
-    resolve_device,
-    score_reranker_pairs,
-    settings,
-    tokenize_tr,
+from core.db_search import (
+    build_labeling_pool,
+    check_search_tsv_ready,
+    ensure_search_tsv_index,
+    fetch_catalog_models,
+    get_retrieval_info,
+    load_default_config,
+    run_live_search,
 )
+from ui.eval_dashboard import render_eval_dashboard
 
-DATA_PATH = _SHARED_BASE / "shared" / "data" / "koton_models.csv"
-EMB_CACHE_PATH = Path(__file__).resolve().parent / ".cache_embeddings.npz"
-GOLDEN_PATH = Path(__file__).resolve().parent / "golden_queries.json"
-RERANKER_MODELS = ["Kapalı (Sadece 1. Aşama)", *AVAILABLE_RERANKERS]
-
-
-def compute_ranks(scores: np.ndarray) -> np.ndarray:
-    order = np.argsort(-scores)
-    ranks = np.empty_like(order)
-    ranks[order] = np.arange(1, len(scores) + 1)
-    return ranks
+GOLDEN_PATH = _HERE / "golden_queries.json"
+PENDING_PATH = _HERE / "pending_queries.json"
 
 
-@st.cache_data
-def load_products(mtime_ns: int = 0) -> pd.DataFrame:
-    _ = mtime_ns
-    df = pd.read_csv(
-        DATA_PATH,
-        dtype={"model_group_id": str, "representative_product_id": str},
-    ).fillna("")
-    df["product_id"] = df["representative_product_id"]
-    df["attrs_dict"] = df["attributes"].apply(lambda x: json.loads(x) if x else {})
-    df["colors_list"] = df["colors"].apply(lambda x: json.loads(x) if x else [])
-    df["color_options_list"] = df["color_options"].apply(lambda x: json.loads(x) if x else [])
-    df["color"] = df["colors_list"].apply(lambda cs: ", ".join(cs))
-    df["price"] = df["color_options_list"].apply(lambda opts: opts[0].get("price", "") if opts else "")
-    df["currency"] = "TRY"
-    df["images_list"] = df["color_options_list"].apply(
-        lambda opts: opts[0].get("images", []) if opts else []
-    )
-    return df
-
-
-@st.cache_resource
-def load_search_engine(mtime_ns: int):
-    df = load_products(mtime_ns)
-    device = resolve_device()
-    model = load_embedder(device=device)
-
-    doc_embs: np.ndarray | None = None
-    if EMB_CACHE_PATH.exists():
-        try:
-            cached = np.load(EMB_CACHE_PATH)
-            if int(cached["mtime_ns"]) == mtime_ns and len(cached["doc_embs"]) == len(df):
-                doc_embs = np.asarray(cached["doc_embs"], dtype=np.float32)
-        except Exception:
-            doc_embs = None
-
-    if doc_embs is None:
-        doc_texts = [build_embedding_text(r) for _, r in df.iterrows()]
-        doc_embs = encode_texts(model, doc_texts, show_progress_bar=False)
-        np.savez_compressed(EMB_CACHE_PATH, mtime_ns=np.int64(mtime_ns), doc_embs=doc_embs)
-
-    bm25 = BM25Okapi([tokenize_tr(build_bm25_text(r)) for _, r in df.iterrows()])
-    device_label = f"GPU ({torch.cuda.get_device_name(0)})" if device == "cuda" else "CPU"
-    return model, doc_embs, bm25, device_label
-
-
-def resolve_rrf_weights(
-    query: str, rrf_mode: str, manual_w_emb: float, bm25_raw: np.ndarray
-) -> tuple[str, float, float]:
-    """Sorgunun yapısına göre Weighted RRF ağırlıklarını (w_emb, w_bm25) belirler."""
-    if rrf_mode in RRF_MODES:
-        w_emb, w_bm25 = RRF_MODES[rrf_mode]
-        return rrf_mode, w_emb, w_bm25
-    if rrf_mode == "manual":
-        return "manual", manual_w_emb, round(1.0 - manual_w_emb, 2)
-
-    # Otomatik mod: sayısal değer/ID veya güçlü BM25 eşleşmesi varsa exact, zayıfsa semantic
-    tokens = tokenize_tr(query)
-    has_numeric = any(any(ch.isdigit() for ch in t) for t in tokens)
-    bm25_max = float(bm25_raw.max()) if len(bm25_raw) else 0.0
-    if has_numeric or bm25_max >= 5.5:
-        w_emb, w_bm25 = RRF_MODES["exact"]
-        return "exact", w_emb, w_bm25
-    if bm25_max < 2.0:
-        w_emb, w_bm25 = RRF_MODES["semantic"]
-        return "semantic", w_emb, w_bm25
-    w_emb, w_bm25 = RRF_MODES["balanced"]
-    return "balanced", w_emb, w_bm25
-
-
-def run_search(
-    query: str,
-    method: str,
-    beta: float,
-    rrf_k: int,
-    model: SentenceTransformer,
-    doc_embs: np.ndarray,
-    bm25: BM25Okapi,
-    rrf_mode: str = "auto",
-    manual_w_emb: float = 0.50,
-) -> pd.DataFrame:
-    df = load_products(DATA_PATH.stat().st_mtime_ns).copy()
-    q_emb = np.asarray(model.encode(query, normalize_embeddings=True, show_progress_bar=False), dtype=np.float32)
-
-    emb_sim = doc_embs @ q_emb
-    bm25_raw = np.asarray(bm25.get_scores(tokenize_tr(query)), dtype=np.float32)
-    b_min, b_max = float(bm25_raw.min()), float(bm25_raw.max())
-    bm25_norm = (bm25_raw - b_min) / (b_max - b_min) if b_max > b_min else np.zeros_like(bm25_raw)
-
-    rank_emb = compute_ranks(emb_sim)
-    rank_bm25 = compute_ranks(bm25_norm)
-
-    resolved_mode, w_emb, w_bm25 = resolve_rrf_weights(query, rrf_mode, manual_w_emb, bm25_raw)
-
-    if method == "Embedding":
-        final_score = emb_sim
-    elif method == "BM25":
-        final_score = bm25_norm
-    elif method == "RRF":
-        bm25_term = np.where(bm25_norm > 0, w_bm25 / (rrf_k + rank_bm25), 0.0)
-        final_score = (w_emb / (rrf_k + rank_emb)) + bm25_term
-    else:
-        final_score = beta * emb_sim + (1.0 - beta) * bm25_norm
-
-    df["final_score"] = final_score
-    df["emb_sim"] = emb_sim
-    df["BM25_raw"] = bm25_raw
-    df["BM25_norm"] = bm25_norm
-    df["rank_emb"] = rank_emb
-    df["rank_BM25"] = rank_bm25
-
-    df = df.sort_values("final_score", ascending=False).reset_index(drop=True)
-    df["rank_final"] = np.arange(1, len(df) + 1)
-    df["rank_stage1"] = df["rank_final"]
-    df["rerank_score"] = np.nan
-    df.attrs["rrf_info"] = (resolved_mode, w_emb, w_bm25, b_max)
-    return df
-
-
-@st.cache_resource(max_entries=1)
-def load_reranker(model_id: str):
-    return load_shared_reranker(model_id)
-
-
-def apply_reranker(query: str, res_df: pd.DataFrame, reranker_id: str, top_n: int) -> pd.DataFrame:
-    if reranker_id == RERANKER_MODELS[0]:
-        return res_df
-
-    tok, mdl, device = load_reranker(reranker_id)
-    candidates = res_df.head(top_n).copy()
-    rest = res_df.iloc[top_n:].copy()
-
-    docs = [build_reranker_text(r) for _, r in candidates.iterrows()]
-    scores = score_reranker_pairs(tok, mdl, device, query, docs)
-
-    candidates["rerank_score"] = scores
-    candidates = candidates.sort_values("rerank_score", ascending=False).reset_index(drop=True)
-    combined = pd.concat([candidates, rest], ignore_index=True)
-    combined["rank_final"] = np.arange(1, len(combined) + 1)
-    combined.attrs["rrf_info"] = res_df.attrs.get("rrf_info")
-    return combined
-
-
-def score_golden_set(
-    golden: list[dict],
-    method: str,
-    beta: float,
-    rrf_k: int,
-    model: SentenceTransformer,
-    doc_embs: np.ndarray,
-    bm25: BM25Okapi,
-    rrf_mode: str = "auto",
-    manual_w_emb: float = 0.50,
-    reranker_id: str = RERANKER_MODELS[0],
-    rerank_top_n: int = 25,
-) -> tuple[dict, list[dict]]:
-    recalls_10, mrrs_5, top1s = [], [], []
-    detail_rows = []
-    for g in golden:
-        res = run_search(
-            g["query"], method, beta, rrf_k, model, doc_embs, bm25, rrf_mode=rrf_mode, manual_w_emb=manual_w_emb
-        )
-        res = apply_reranker(g["query"], res, reranker_id, rerank_top_n)
-        expected = set(map(str, g["expected_ids"]))
-        top10_ids = res.head(10)["product_id"].tolist()
-
-        hits10 = sum(1 for pid in top10_ids if pid in expected)
-        recalls_10.append(hits10 / len(expected))
-
-        rr = 0.0
-        first_rank = None
-        for r_idx, pid in enumerate(res["product_id"].tolist(), 1):
-            if pid in expected:
-                first_rank = r_idx
-                if r_idx <= 5:
-                    rr = 1.0 / r_idx
-                break
-        mrrs_5.append(rr)
-        top1s.append(1.0 if first_rank == 1 else 0.0)
-        detail_rows.append({
-            "Sorgu": g["query"],
-            "Beklenen": ", ".join(g["expected_ids"]),
-            "İlk Eşleşme Sırası": first_rank,
-            "1. Sırada Gelen": f"{res.iloc[0]['product_id']} ({res.iloc[0]['name'][:32]})",
-        })
-
-    metrics = {
-        "Recall@10": round(float(np.mean(recalls_10)), 4),
-        "MRR@5": round(float(np.mean(mrrs_5)), 4),
-        "Top1_Acc": round(float(np.mean(top1s)), 4),
-    }
-    return metrics, detail_rows
-
-
-def _eval_rank_order(order_idx: np.ndarray, pids: np.ndarray, expected: set[str]) -> tuple[float, float, float]:
-    top10 = pids[order_idx[:10]]
-    recall10 = sum(1 for p in top10 if p in expected) / len(expected)
-    rr = 0.0
-    top1 = 0.0
-    for r_idx, pid in enumerate(pids[order_idx], 1):
-        if pid in expected:
-            if r_idx == 1:
-                top1 = 1.0
-            if r_idx <= 5:
-                rr = 1.0 / r_idx
-            break
-    return recall10, rr, top1
-
-
-def run_hyperparameter_grid_search(
-    golden: list[dict],
-    df: pd.DataFrame,
-    model: SentenceTransformer,
-    doc_embs: np.ndarray,
-    bm25: BM25Okapi,
-):
-    """Lineer, Sabit RRF ve Weighted RRF için tüm hiperparametre uzayını hızlıca tarar."""
-    pids = df["product_id"].to_numpy()
-    precomputed = []
-    for g in golden:
-        q_emb = np.asarray(
-            model.encode(g["query"], normalize_embeddings=True, show_progress_bar=False),
-            dtype=np.float32,
-        )
-        emb_sim = doc_embs @ q_emb
-        bm25_raw = np.asarray(bm25.get_scores(tokenize_tr(g["query"])), dtype=np.float32)
-        b_min, b_max = float(bm25_raw.min()), float(bm25_raw.max())
-        bm25_norm = (bm25_raw - b_min) / (b_max - b_min) if b_max > b_min else np.zeros_like(bm25_raw)
-        precomputed.append({
-            "emb_sim": emb_sim,
-            "bm25_norm": bm25_norm,
-            "rank_emb": compute_ranks(emb_sim),
-            "rank_bm25": compute_ranks(bm25_norm),
-            "expected": set(map(str, g["expected_ids"])),
-        })
-
-    betas = np.round(np.linspace(0.0, 1.0, 21), 2)
-    lin_rows = []
-    for b in betas:
-        r10s, mrrs, t1s = [], [], []
-        for p in precomputed:
-            score = b * p["emb_sim"] + (1.0 - b) * p["bm25_norm"]
-            r10, rr, t1 = _eval_rank_order(np.argsort(-score), pids, p["expected"])
-            r10s.append(r10)
-            mrrs.append(rr)
-            t1s.append(t1)
-        lin_rows.append({
-            "beta": float(b),
-            "Recall@10": float(np.mean(r10s)),
-            "MRR@5": float(np.mean(mrrs)),
-            "Top1_Acc": float(np.mean(t1s)),
-        })
-    lin_df = pd.DataFrame(lin_rows)
-    lin_df["Combined"] = 0.5 * lin_df["Recall@10"] + 0.5 * lin_df["MRR@5"]
-
-    k_vals = [1, 3, 5, 10, 15, 20, 30, 45, 60]
-    w_vals = np.round(np.linspace(0.0, 1.0, 21), 2)
-    rrf_rows = []
-    for k in k_vals:
-        for w_e in w_vals:
-            w_b = round(1.0 - float(w_e), 2)
-            r10s, mrrs, t1s = [], [], []
-            for p in precomputed:
-                bm25_term = np.where(p["bm25_norm"] > 0, w_b / (k + p["rank_bm25"]), 0.0)
-                score = (float(w_e) / (k + p["rank_emb"])) + bm25_term
-                r10, rr, t1 = _eval_rank_order(np.argsort(-score), pids, p["expected"])
-                r10s.append(r10)
-                mrrs.append(rr)
-                t1s.append(t1)
-            rrf_rows.append({
-                "k": int(k),
-                "w_emb": float(w_e),
-                "w_bm25": w_b,
-                "Recall@10": float(np.mean(r10s)),
-                "MRR@5": float(np.mean(mrrs)),
-                "Top1_Acc": float(np.mean(t1s)),
-            })
-    rrf_df = pd.DataFrame(rrf_rows)
-    rrf_df["Combined"] = 0.5 * rrf_df["Recall@10"] + 0.5 * rrf_df["MRR@5"]
-    return lin_df, rrf_df, k_vals, w_vals
-
-
-def load_golden_set() -> list[dict]:
-    if not GOLDEN_PATH.exists():
+def _load_json_list(path: Path) -> list[dict[str, Any]]:
+    if not path.exists():
         return []
-    return json.loads(GOLDEN_PATH.read_text(encoding="utf-8"))
+    return json.loads(path.read_text(encoding="utf-8"))
 
 
-def save_golden_set(items: list[dict]) -> None:
-    GOLDEN_PATH.write_text(json.dumps(items, ensure_ascii=False, indent=2), encoding="utf-8")
+def _save_json_list(path: Path, items: list[dict[str, Any]]) -> None:
+    path.write_text(json.dumps(items, ensure_ascii=False, indent=2), encoding="utf-8")
+
+
+@st.cache_data(show_spinner="PostgreSQL kataloğu yükleniyor...")
+def cached_load_catalog(host: str, port: int, dbname: str, user: str, password: str) -> pd.DataFrame:
+    return fetch_catalog_models({
+        "host": host,
+        "port": port,
+        "dbname": dbname,
+        "user": user,
+        "password": password,
+        "connect_timeout": 5,
+    })
+
+
+def _extract_leaf_categories(df: pd.DataFrame) -> list[str]:
+    return sorted({
+        str(p).split(">")[-1].strip()
+        for p in df["category_path"].dropna().tolist()
+        if str(p).strip()
+    })
+
+
+def _extract_colors(df: pd.DataFrame) -> list[str]:
+    return sorted({c for cl in df["colors_list"].tolist() for c in cl if c})
+
+
+def _format_filter_summary(item: dict[str, Any]) -> str:
+    parts: list[str] = []
+    for k in ("gender", "category", "size", "search_mode"):
+        if item.get(k):
+            parts.append(f"{k}={item[k]}")
+    if item.get("colors"):
+        parts.append(f"colors={item['colors']}")
+    if item.get("min_price"):
+        parts.append(f"min={item['min_price']}")
+    if item.get("max_price"):
+        parts.append(f"max={item['max_price']}")
+    if item.get("filter_kids"):
+        parts.append("no_kids")
+    return f" [{', '.join(parts)}]" if parts else ""
+
+
+def _build_golden_entry(item: dict[str, Any], selected_ids: list[str]) -> dict[str, Any]:
+    entry: dict[str, Any] = {
+        "query": str(item["query"]).strip(),
+        "bucket": item.get("bucket") or "genel",
+        "expected_ids": selected_ids,
+    }
+    for key in ("gender", "category", "colors", "size", "min_price", "max_price", "search_mode"):
+        val = item.get(key)
+        if val not in (None, "", []):
+            entry[key] = val
+    if item.get("filter_kids"):
+        entry["filter_kids"] = True
+    return entry
 
 
 def main() -> None:
-    st.set_page_config(page_title="PickWise Lab Explorer", layout="wide")
-    st.title("🧪 PickWise Lab — Görsel Arama & Test Seti Paneli")
+    st.set_page_config(page_title="PickWise Live DB Retrieval Eval", layout="wide")
+    st.title("🧪 PickWise — Canlı PostgreSQL Hibrit Arama & Eval")
 
-    mtime_ns = DATA_PATH.stat().st_mtime_ns
-    df = load_products(mtime_ns)
-    model, doc_embs, bm25, device_label = load_search_engine(mtime_ns)
-    golden = load_golden_set()
+    default_db, default_retrieval_url = load_default_config()
+    golden = _load_json_list(GOLDEN_PATH)
+    pending = _load_json_list(PENDING_PATH)
+    golden_by_query = {str(g["query"]).strip(): g for g in golden}
 
     with st.sidebar:
-        st.header("⚙️ Arama Ayarları")
-        st.caption(f"Cihaz: **{device_label}**")
-        st.caption("Tek birleşik Embedding (`başlık + açıklama + özellikler + kategori`) + `BM25`")
+        conn_url_key = "retrieval_url_input"
+        st.session_state.setdefault(conn_url_key, default_retrieval_url)
+        current_url = str(st.session_state[conn_url_key]).rstrip("/")
+        info, retrieval_err = get_retrieval_info(current_url)
+        active_retrieval_url = (info or {}).get("resolved_url", current_url)
 
-        method_label = st.radio(
-            "Birleştirme Yöntemi",
+        with st.expander("🔌 PostgreSQL & Retrieval.API", expanded=(info is None)):
+            db_host = st.text_input("DB Host", value=default_db["host"])
+            db_port = st.number_input("DB Port", value=int(default_db["port"]), step=1)
+            db_name = st.text_input("DB Name", value=default_db["dbname"])
+            db_user = st.text_input("DB User", value=default_db["user"])
+            db_password = st.text_input("DB Password", value=default_db["password"], type="password")
+            retrieval_url = st.text_input("Retrieval.API URL", key=conn_url_key).rstrip("/")
+            if st.button("🔄 DB Katalogu Yenile", width="stretch"):
+                cached_load_catalog.clear()
+                st.session_state.pop("precomputed_golden", None)
+                st.rerun()
+
+        db_cfg = {
+            "host": db_host,
+            "port": int(db_port),
+            "dbname": db_name,
+            "user": db_user,
+            "password": db_password,
+            "connect_timeout": 5,
+        }
+
+        if retrieval_url != current_url:
+            info, retrieval_err = get_retrieval_info(retrieval_url)
+            active_retrieval_url = (info or {}).get("resolved_url", retrieval_url)
+
+        if info:
+            st.success(f"Retrieval.API: **{info.get('device', '?').upper()}** ({info.get('gpu') or 'CPU'}) — `{active_retrieval_url}`")
+        else:
+            st.error(f"Retrieval.API erişilemedi ({retrieval_url}): {retrieval_err}")
+
+        has_tsv, has_gin = check_search_tsv_ready(db_cfg)
+        if has_tsv and has_gin:
+            st.success("DB Index: **`search_tsv` + `GIN` Aktif**")
+        else:
+            st.warning("DB Index: `search_tsv` / `GIN` eksik (FTS yavaş çalışır)")
+            if st.button("⚡ search_tsv + GIN Index Oluştur", width="stretch"):
+                try:
+                    with st.spinner("search_tsv kolonu, trigger ve GIN/HNSW indexleri oluşturuluyor..."):
+                        ensure_search_tsv_index(db_cfg)
+                    st.session_state.pop("precomputed_golden", None)
+                    st.success("search_tsv ve GIN index hazır!")
+                    st.rerun()
+                except Exception as exc:
+                    st.error(f"Index oluşturma hatası: {exc}")
+
+        st.divider()
+        st.subheader("⚙️ Canlı Arama (Min-Max RSF)")
+        mode_choice = st.selectbox(
+            "Arama Modu",
             [
-                "RRF (Reciprocal Rank Fusion)",
-                "Lineer (β·Emb + (1-β)·BM25)",
-                "Sadece Embedding",
-                "Sadece BM25",
+                "balanced (α=0.55)",
+                "exact (α=0.35)",
+                "semantic (α=0.75)",
             ],
         )
-        rrf_mode = "auto"
-        manual_w_emb = 0.50
-        if method_label.startswith("RRF"):
-            method = "RRF"
-            rrf_k = st.slider("k (RRF sabiti)", 1, 60, 10, 1)
-            mode_choice = st.selectbox(
-                "Weighted RRF Modu",
-                [
-                    "Otomatik (Sorguya Göre)",
-                    "balanced (0.50 Emb / 0.50 BM25)",
-                    "exact (0.35 Emb / 0.65 BM25)",
-                    "semantic (0.80 Emb / 0.20 BM25)",
-                    "Özel Ağırlık",
-                ],
-            )
-            if mode_choice.startswith("Otomatik"):
-                rrf_mode = "auto"
-            elif mode_choice.startswith("balanced"):
-                rrf_mode = "balanced"
-            elif mode_choice.startswith("exact"):
-                rrf_mode = "exact"
-            elif mode_choice.startswith("semantic"):
-                rrf_mode = "semantic"
-            else:
-                rrf_mode = "manual"
-                manual_w_emb = st.slider("w_emb (Embedding RRF ağırlığı)", 0.0, 1.0, 0.50, 0.05)
-                st.caption(f"w_bm25 = **{1.0 - manual_w_emb:.2f}**")
-            beta = 0.50
-        elif method_label.startswith("Lineer"):
-            method = "Linear"
-            beta = st.slider("β (Embedding ağırlığı)", 0.0, 1.0, 0.70, 0.05)
-            st.caption(f"1 - β (BM25 ağırlığı) = **{1.0 - beta:.2f}**")
-            rrf_k = 10
-        elif method_label == "Sadece Embedding":
-            method, beta, rrf_k = "Embedding", 1.0, 10
-        else:
-            method, beta, rrf_k = "BM25", 0.0, 10
+        search_mode = mode_choice.split(" ", 1)[0]
+        use_reranker = st.checkbox("Reranker Aktif", value=True)
+        rerank_top_n = (
+            st.slider("Rerank Top-N", 8, 64, 32, 4)
+            if use_reranker
+            else 32
+        )
+        top_k = st.slider("Gösterim Sayısı", 5, 40, 20, 5)
 
-        top_k = st.slider("Gösterilecek ürün sayısı", 5, 100, 100, 5)
         st.divider()
-        st.subheader("🎯 2. Aşama: Cross-Encoder Reranker")
-        reranker_id = st.selectbox("Reranker Modeli", RERANKER_MODELS)
-        rerank_top_n = st.slider("Rerank Aday Sayısı (Top-N)", 10, 100, 100, 5)
-        st.divider()
-        st.metric("Kayıtlı Test Sorgusu", len(golden))
-        st.caption(f"Dosya: `{GOLDEN_PATH.name}`")
+        st.metric("Golden Sorgu", f"{len(golden)} / {len(pending) or len(golden)}")
 
-    tab_search, tab_catalog, tab_eval = st.tabs(
-        ["🔍 Canlı Arama & Etiketleme", f"📦 Katalog ({len(df)} Model)", "🎯 Golden Test Seti & Kıyaslama"]
+    try:
+        df = cached_load_catalog(db_host, int(db_port), db_name, db_user, db_password)
+    except Exception as exc:
+        st.error(f"PostgreSQL bağlantısı başarısız: {exc}")
+        st.info("Sol menüden `PostgreSQL & Retrieval.API` ayarlarını kontrol edip `DB Katalogu Yenile` butonuna bas.")
+        return
+
+    if df.empty:
+        st.warning("`product_models` tablosu boş.")
+        return
+
+    df_by_id = {row["model_group_id"]: row for row in df.to_dict(orient="records")}
+    leaf_categories = _extract_leaf_categories(df)
+    all_colors = _extract_colors(df)
+
+    st.caption(
+        f"Bağlı DB: `{db_host}:{db_port}/{db_name}` | **{len(df)}** model | "
+        f"Embedding dolu: **{int(df['has_embedding'].sum())}** | Etiketlenen: **{len(golden)}/{len(pending)}**"
     )
 
+    tab_queue, tab_search, tab_catalog, tab_eval = st.tabs([
+        f"📋 Etiketleme Kuyruğu ({len(golden)}/{len(pending)})",
+        "🔍 Serbest Canlı Arama",
+        f"📦 Canlı Katalog ({len(df)} Model)",
+        "🎯 Golden Eval & Pipeline Optimizasyonu",
+    ])
+
+    # ---------------- TAB 1: 50-Query Unbiased Multi-Pool Labeling Queue ----------------
+    with tab_queue:
+        if not pending:
+            st.info("`pending_queries.json` boş veya bulunamadı.")
+        else:
+            done_in_pending = sum(1 for p in pending if str(p["query"]).strip() in golden_by_query)
+            st.progress(done_in_pending / len(pending), text=f"İlerleme: {done_in_pending} / {len(pending)} sorgu etiketlendi")
+
+            fc1, fc2 = st.columns([2, 2])
+            bucket_filter = fc1.selectbox("Kova Filtresi", ["Tümü", "exact", "semantic", "filtered", "tricky"])
+            only_unlabeled = fc2.checkbox("Sadece etiketlenmemişler", value=False)
+
+            visible_pending = [
+                p for p in pending
+                if (bucket_filter == "Tümü" or p.get("bucket") == bucket_filter)
+                and (not only_unlabeled or str(p["query"]).strip() not in golden_by_query)
+            ]
+
+            if not visible_pending:
+                st.success("Bu filtrede etiketlenecek sorgu kalmadı! 🎉")
+            else:
+                options = [p["id"] for p in visible_pending]
+                id_to_item = {p["id"]: p for p in visible_pending}
+                pending_next = st.session_state.pop("queue_next_id", None)
+                if pending_next in options:
+                    st.session_state["queue_selected_id"] = pending_next
+                elif st.session_state.get("queue_selected_id") not in options:
+                    st.session_state["queue_selected_id"] = options[0]
+
+                selected_qid = st.selectbox(
+                    "Sorgu Seç",
+                    options=options,
+                    key="queue_selected_id",
+                    format_func=lambda qid: (
+                        f"{'✅' if str(id_to_item[qid]['query']).strip() in golden_by_query else '⬜'} "
+                        f"[{qid} | {id_to_item[qid].get('bucket', 'genel')}] {id_to_item[qid]['query']}"
+                    ),
+                )
+                active_item = id_to_item[selected_qid]
+                q_text = str(active_item["query"]).strip()
+                existing_golden = golden_by_query.get(q_text)
+
+                st.markdown(f"### `{q_text}`")
+                filter_summary = _format_filter_summary(active_item)
+                st.caption(
+                    f"Kova: **`{active_item.get('bucket', 'genel')}`**"
+                    + (f" | Filtreler:{filter_summary}" if filter_summary else " | Filtre: yok")
+                )
+                if active_item.get("note"):
+                    st.info(f"Not: {active_item['note']}")
+
+                pc1, pc2, pc3 = st.columns([1.4, 1.4, 2.0], vertical_alignment="bottom")
+                per_source_k = pc1.slider("Kaynak başı aday (pgvector + FTS + RRF)", 6, 20, 12, 2)
+                pool_use_rerank = pc2.checkbox("Havuza Reranker dahil", value=True)
+                fetch_pool_btn = pc3.button("🔎 Adayları Getir (Sıralı)", type="primary", width="stretch")
+
+                pool_cache: dict[str, tuple[pd.DataFrame, dict[str, Any]]] = st.session_state.setdefault("label_pools", {})
+                if fetch_pool_btn:
+                    with st.spinner("RRF+Reranker, pgvector ve PG FTS sonuçları sıralı birleştiriliyor..."):
+                        try:
+                            p_df, p_stats = build_labeling_pool(
+                                df_by_id,
+                                db_cfg,
+                                active_retrieval_url,
+                                active_item,
+                                per_source_k=per_source_k,
+                                use_reranker=pool_use_rerank,
+                                rerank_top_n=rerank_top_n,
+                            )
+                            pool_cache[selected_qid] = (p_df, p_stats)
+                        except Exception as exc:
+                            st.error(f"Havuz oluşturma hatası: {exc}")
+
+                if selected_qid in pool_cache:
+                    pool_df, pool_stats = pool_cache[selected_qid]
+                    st.caption(
+                        f"Sıralı benzersiz aday: **{pool_stats['pool_size']}** "
+                        f"(pgvector: {pool_stats['vector_count']} aday / {pool_stats['vector_ms']} ms | "
+                        f"FTS: {pool_stats['fts_count']} aday / {pool_stats['fts_ms']} ms | "
+                        f"Rerank: {pool_stats['rerank_ms']} ms) — *en üstte RRF+Reranker sırası, devamında ek pgvector/FTS adayları.*"
+                    )
+
+                    prechecked = set(str(x) for x in (existing_golden or {}).get("expected_ids", []))
+                    selected_ids: list[str] = []
+
+                    def _advance_next() -> None:
+                        cur_idx = options.index(selected_qid)
+                        for nxt in options[cur_idx + 1 :]:
+                            if str(id_to_item[nxt]["query"]).strip() not in golden_by_query:
+                                st.session_state["queue_next_id"] = nxt
+                                return
+                        if cur_idx + 1 < len(options):
+                            st.session_state["queue_next_id"] = options[cur_idx + 1]
+
+                    for row_idx, (_, row) in enumerate(pool_df.iterrows()):
+                        with st.container(border=True):
+                            c_img, c_info, c_chk = st.columns([1.0, 4.4, 1.2])
+                            with c_img:
+                                if row["images_list"]:
+                                    st.image(row["images_list"][0], width="stretch")
+                            with c_info:
+                                st.markdown(f"**#{row_idx + 1} — {row['name']}**")
+                                price_txt = f"{row['price']:.2f} {row['currency']}" if pd.notna(row["price"]) and row["price"] is not None else "-"
+                                st.caption(
+                                    f"ID: `{row['product_id']}` | {row['gender'] or '-'} | {row['category_path']} | "
+                                    f"Renk: **{row['color'] or '-'}** | Fiyat: **{price_txt}**"
+                                )
+                                if row["fabric"]:
+                                    st.caption(f"Kumaş: {row['fabric']}")
+                                with st.expander("Açıklama, Varyantlar & Özellikler"):
+                                    st.write(row["description"] or "-")
+                                    for v in row["variants"]:
+                                        sizes_txt = ", ".join(v["sizes"]) or "-"
+                                        st.caption(f"• {v['color']} (`{v['product_id']}`) — {v['price']} {v['currency']} | {v['availability']} | Bedenler: {sizes_txt}")
+                                    st.json(row["attrs_dict"])
+                            with c_chk:
+                                is_hit = bool(row["all_ids"] & prechecked)
+                                if st.checkbox("Doğru ürün", value=is_hit, key=f"lbl_{selected_qid}_{row['model_group_id']}_{row_idx}"):
+                                    selected_ids.append(row["product_id"])
+
+                    with st.expander("➕ Havuzda olmayan ürünü katalogda ara/ekle"):
+                        extra_q = st.text_input("Ürün adı veya ID ara", key=f"extra_q_{selected_qid}")
+                        if extra_q.strip():
+                            ql = extra_q.strip().lower()
+                            matches = df[
+                                df["name"].str.lower().str.contains(ql, na=False)
+                                | df["product_id"].str.contains(extra_q.strip(), na=False)
+                            ].head(30)
+                            extra_opts = {
+                                f"[{r['product_id']}] {r['name']} ({r['color']} | {r['price']} {r['currency']})": r["product_id"]
+                                for _, r in matches.iterrows()
+                            }
+                            extra_picks = st.multiselect("Eklenecek ürünler", list(extra_opts.keys()), key=f"extra_pick_{selected_qid}")
+                            for lbl in extra_picks:
+                                pid = extra_opts[lbl]
+                                if pid not in selected_ids:
+                                    selected_ids.append(pid)
+
+                    st.divider()
+                    ab1, ab2, ab3, ab4 = st.columns([2.2, 2.2, 1.3, 1.3])
+                    ab1.metric("Seçili Doğru Ürün", len(selected_ids))
+                    if ab2.button("💾 Kaydet & Sonraki", type="primary", width="stretch"):
+                        if not selected_ids:
+                            st.warning("En az 1 doğru ürün seçmelisin (veya 'Atla'ya bas).")
+                        else:
+                            entry = _build_golden_entry(active_item, selected_ids)
+                            updated = [g for g in golden if str(g["query"]).strip() != q_text]
+                            updated.append(entry)
+                            _save_json_list(GOLDEN_PATH, updated)
+                            golden_by_query[q_text] = entry
+                            st.session_state.pop("precomputed_golden", None)
+                            _advance_next()
+                            st.rerun()
+                    if ab3.button("⏭️ Atla", width="stretch"):
+                        _advance_next()
+                        st.rerun()
+                    if ab4.button("🗑️ Kuyruktan Çıkar", width="stretch"):
+                        new_pending = [p for p in pending if p["id"] != selected_qid]
+                        _save_json_list(PENDING_PATH, new_pending)
+                        pool_cache.pop(selected_qid, None)
+                        remaining = [p["id"] for p in new_pending]
+                        if remaining:
+                            st.session_state["queue_next_id"] = remaining[0]
+                        st.rerun()
+                else:
+                    st.info("Bu sorgu için tarafsız aday havuzunu getirmek üzere **🔎 Adayları Getir** butonuna bas.")
+
+    # ---------------- TAB 2: Free-Form Live Search ----------------
     with tab_search:
-        q_col, b1_col, b2_col = st.columns([5.5, 1.5, 1.3], vertical_alignment="bottom")
+        q_col, b_col = st.columns([5.8, 1.4], vertical_alignment="bottom")
         query = q_col.text_input(
             "Arama Sorgusu",
-            value="tatilde giymek için kısa kot altı",
+            value="tok duran saç örgüsü erkek kazak",
             placeholder="Örn: yüksek bel cigarette ofis pantolonu",
         )
-        do_rerank = b1_col.button(
-            "⚡ Rerank Yap",
-            type="primary",
-            disabled=(reranker_id == RERANKER_MODELS[0]),
-            use_container_width=True,
-        )
-        reset_rerank = b2_col.button("🔄 Sıfırla", use_container_width=True)
+        run_btn = b_col.button("🚀 Canlı Ara", type="primary", width="stretch")
 
-        if reset_rerank:
-            st.session_state.pop("rerank_active_sig", None)
-            st.session_state.pop("rerank_cached_sig", None)
-            st.session_state.pop("rerank_cached_df", None)
-            st.session_state.pop("rerank_cached_info", None)
+        with st.expander("🧰 SQL Filtreleri (search_products ile aynı)", expanded=False):
+            fc1, fc2, fc3, fc4 = st.columns(4)
+            f_gender = fc1.selectbox("Cinsiyet", ["Tümü", "Kadın", "Erkek"])
+            f_category = fc2.selectbox("Kategori", ["Tümü", *leaf_categories])
+            f_colors = fc3.multiselect("Renkler", all_colors)
+            f_size = fc4.text_input("Beden (örn. M, 38)", value="")
 
-        if query.strip():
-            current_sig = (
-                query.strip(),
-                method,
-                beta,
-                rrf_k,
-                rrf_mode,
-                manual_w_emb,
-                reranker_id,
-                rerank_top_n,
-            )
-            if do_rerank and reranker_id != RERANKER_MODELS[0]:
-                st.session_state["rerank_active_sig"] = current_sig
-                st.session_state.pop("rerank_cached_sig", None)
+            fc5, fc6, fc7 = st.columns([1.2, 1.2, 1.6])
+            f_min_price = fc5.number_input("Min Fiyat (TL)", min_value=0.0, value=0.0, step=100.0)
+            f_max_price = fc6.number_input("Max Fiyat (TL)", min_value=0.0, value=0.0, step=100.0)
+            f_kids = fc7.checkbox("Çocuk/Bebek ürünlerini ele (yetişkin sorgusu)", value=False)
 
-            rerank_applied = (
-                reranker_id != RERANKER_MODELS[0]
-                and st.session_state.get("rerank_active_sig") == current_sig
-            )
+        gender_val = None if f_gender == "Tümü" else f_gender
+        category_val = None if f_category == "Tümü" else f_category
+        size_val = f_size.strip() or None
+        min_p_val = float(f_min_price) if f_min_price > 0 else None
+        max_p_val = float(f_max_price) if f_max_price > 0 else None
 
-            if rerank_applied and st.session_state.get("rerank_cached_sig") == current_sig:
-                res_df = st.session_state["rerank_cached_df"].copy()
-                res_df.attrs["rrf_info"] = st.session_state.get("rerank_cached_info")
+        if run_btn and query.strip():
+            with st.spinner("Canlı pgvector + PostgreSQL FTS + Reranker çalışıyor..."):
+                try:
+                    res_df, stats = run_live_search(
+                        df_by_id,
+                        db_cfg,
+                        active_retrieval_url,
+                        query.strip(),
+                        search_mode=search_mode,
+                        stage1_pool=200,
+                        use_reranker=use_reranker,
+                        rerank_top_n=rerank_top_n,
+                        filter_kids=f_kids,
+                        gender=gender_val,
+                        category=category_val,
+                        colors=f_colors or None,
+                        size=size_val,
+                        min_price=min_p_val,
+                        max_price=max_p_val,
+                    )
+                    st.session_state["last_live_result"] = (query.strip(), res_df, stats)
+                except Exception as exc:
+                    st.error(f"Arama hatası: {exc}")
+
+        if "last_live_result" in st.session_state:
+            last_q, res_df, stats = st.session_state["last_live_result"]
+            st.subheader(f"Sonuçlar: `{last_q}`")
+
+            t1, t2, t3, t4, t5, t6 = st.columns(6)
+            t1.metric("Toplam", f"{stats['total_ms']} ms")
+            t2.metric("Embed", f"{stats['embed_ms']} ms")
+            t3.metric("pgvector", f"{stats['vector_ms']} ms", f"Top-{stats['vector_count']}")
+            fts_tag = f"{stats['fts_count']} (GIN)" if stats.get("indexed_tsv") else f"{stats['fts_count']} (canlı)"
+            t4.metric("PG FTS", f"{stats['fts_ms']} ms", fts_tag)
+            t5.metric("Rerank", f"{stats['rerank_ms']} ms")
+            t6.metric("Min-Max RSF", f"α={stats['alpha']:.2f}", stats["search_mode"])
+
+            if stats["fts_count"] == 0:
+                st.warning("Bu sorguda PostgreSQL FTS 0 sonuç döndürdü!")
+
+            if res_df.empty:
+                st.info("Filtrelere uyan ürün bulunamadı.")
             else:
-                res_df = run_search(
-                    query.strip(),
-                    method,
-                    beta,
-                    rrf_k,
-                    model,
-                    doc_embs,
-                    bm25,
-                    rrf_mode=rrf_mode,
-                    manual_w_emb=manual_w_emb,
-                )
-                if rerank_applied:
-                    with st.spinner(f"İlk {rerank_top_n} ürün '{reranker_id.split('/')[-1]}' ile sıralanıyor..."):
-                        res_df = apply_reranker(query.strip(), res_df, reranker_id, rerank_top_n)
-                    st.session_state["rerank_cached_sig"] = current_sig
-                    st.session_state["rerank_cached_df"] = res_df
-                    st.session_state["rerank_cached_info"] = res_df.attrs.get("rrf_info")
-
-            shown = res_df.head(top_k)
-
-            rerank_tag = f" + {reranker_id.split('/')[-1]}" if rerank_applied else ""
-            st.subheader(f"İlk {top_k} Sonuç ({method}{rerank_tag})")
-            if method == "RRF":
-                r_mode, w_e, w_b, b_max = res_df.attrs["rrf_info"]
-                st.info(
-                    f"Mod: **`{r_mode}`** | `w_emb = {w_e:.2f}` | `w_bm25 = {w_b:.2f}` "
-                    f"*(En yüksek ham BM25 = {b_max:.2f})*"
-                )
-            selected_ids: list[str] = []
-
-            for _, row in shown.iterrows():
-                with st.container(border=True):
-                    c_img, c_info, c_check = st.columns([1.1, 4.2, 1.2])
-                    with c_img:
-                        if row["images_list"]:
-                            st.image(row["images_list"][0], use_container_width=True)
-                    with c_info:
-                        st.markdown(f"**#{int(row['rank_final'])} — {row['name']}**")
-                        st.caption(
-                            f"ID: `{row['product_id']}` | {row['category_path']} | "
-                            f"Renk: **{row['color']}** | Fiyat: **{row['price']} {row['currency']}**"
-                        )
-                        if pd.notna(row["rerank_score"]):
+                selected_ids = []
+                for _, row in res_df.head(top_k).iterrows():
+                    with st.container(border=True):
+                        c_img, c_info, c_check = st.columns([1.0, 4.4, 1.1])
+                        with c_img:
+                            if row["images_list"]:
+                                st.image(row["images_list"][0], width="stretch")
+                        with c_info:
+                            st.markdown(f"**#{int(row['rank_final'])} — {row['name']}**")
+                            price_txt = f"{row['price']:.2f} {row['currency']}" if pd.notna(row["price"]) and row["price"] is not None else "-"
+                            st.caption(
+                                f"ID: `{row['product_id']}` | {row['gender'] or '-'} | {row['category_path']} | "
+                                f"Renk: **{row['color'] or '-'}** | Fiyat: **{price_txt}**"
+                            )
                             m1, m2, m3, m4 = st.columns(4)
-                            m1.metric("Rerank", f"{row['rerank_score']:.4f}", f"1. Aşama #{int(row['rank_stage1'])}")
+                            rr_txt = f"{row['rerank_score']:.4f}" if pd.notna(row["rerank_score"]) else "-"
+                            m1.metric("Rerank", rr_txt, f"1. Aşama #{int(row['rank_stage1'])}")
                             m2.metric("1. Aşama", f"{row['final_score']:.4f}")
-                            m3.metric("Embedding", f"{row['emb_sim']:.3f}", f"#{int(row['rank_emb'])}")
-                            m4.metric("BM25", f"{row['BM25_norm']:.3f}", f"#{int(row['rank_BM25'])}")
-                        else:
-                            m1, m2, m3 = st.columns(3)
-                            m1.metric("Final", f"{row['final_score']:.4f}")
-                            m2.metric("Embedding", f"{row['emb_sim']:.3f}", f"#{int(row['rank_emb'])}")
-                            m3.metric("BM25", f"{row['BM25_norm']:.3f}", f"#{int(row['rank_BM25'])}")
+                            vec_txt = f"{row['emb_sim']:.3f}" if pd.notna(row["emb_sim"]) else "-"
+                            vec_rank = f"#{int(row['rank_emb'])}" if pd.notna(row["rank_emb"]) else "-"
+                            m3.metric("pgvector", vec_txt, vec_rank)
+                            fts_rank = f"#{int(row['rank_fts'])}" if pd.notna(row["rank_fts"]) else "0"
+                            m4.metric("PG FTS", f"{row['fts_score']:.3f}", fts_rank)
+                        with c_check:
+                            if st.checkbox("Doğru ürün", key=f"free_{row['product_id']}_{last_q[:20]}"):
+                                selected_ids.append(row["product_id"])
 
-                        with st.expander("Açıklama, Renkler & Özellikler"):
-                            st.write("**Kumaş:**", row["fabric"] or "-")
-                            st.write("**Açıklama:**", row["description"] or "-")
-                            st.write(f"**Renk Varyantları ({int(row['variant_count'])}):**")
-                            for opt in row["color_options_list"]:
-                                sizes_txt = ", ".join(opt.get("sizes", [])) or "-"
-                                st.caption(f"• {opt.get('color')} (`{opt.get('product_id')}`) — {opt.get('price')} TL | Bedenler: {sizes_txt}")
-                            st.json(row["attrs_dict"])
-                    with c_check:
-                        if st.checkbox("Doğru ürün", key=f"chk_{row['product_id']}_{query[:20]}"):
-                            selected_ids.append(row["product_id"])
+                if st.button("💾 Serbest Sorguyu Golden Set'e Kaydet", type="primary"):
+                    if not selected_ids:
+                        st.warning("En az 1 doğru ürün işaretlemelisin.")
+                    else:
+                        item = {
+                            "query": last_q,
+                            "bucket": "genel",
+                            "gender": gender_val,
+                            "category": category_val,
+                            "colors": f_colors or None,
+                            "size": size_val,
+                            "min_price": min_p_val,
+                            "max_price": max_p_val,
+                            "filter_kids": f_kids,
+                        }
+                        existing = [g for g in golden if str(g["query"]).strip() != last_q]
+                        existing.append(_build_golden_entry(item, selected_ids))
+                        _save_json_list(GOLDEN_PATH, existing)
+                        st.session_state.pop("precomputed_golden", None)
+                        st.success(f"Kaydedildi! `{last_q}` → {selected_ids}")
+                        st.rerun()
 
-            with st.expander(f"➕ İlk sonuçlarda görünmeyen ürünü de ekle (Tüm {len(df)} model)"):
-                all_options = {
-                    f"[{r['product_id']}] {r['name']} ({r['category_path']})": r["product_id"]
-                    for _, r in df.iterrows()
-                }
-                extra_picks = st.multiselect("Ek doğru ürünler", list(all_options.keys()))
-                for label in extra_picks:
-                    pid = all_options[label]
-                    if pid not in selected_ids:
-                        selected_ids.append(pid)
-
-            if st.button("💾 Bu Sorguyu ve Seçilen Ürünleri Test Setine Kaydet", type="primary"):
-                if not selected_ids:
-                    st.warning("En az 1 doğru ürün işaretlemelisin.")
-                else:
-                    existing = [g for g in golden if g["query"] != query.strip()]
-                    existing.append({"query": query.strip(), "expected_ids": selected_ids})
-                    save_golden_set(existing)
-                    st.success(f"Kaydedildi! '{query.strip()}' -> {selected_ids}")
-                    st.rerun()
-
+    # ---------------- TAB 3: Catalog Browser ----------------
     with tab_catalog:
-        cats = ["Tümü"] + sorted(df["category_path"].unique().tolist())
-        f_col1, f_col2 = st.columns([2, 2])
-        cat_filter = f_col1.selectbox("Kategori Filtresi", cats)
-        text_filter = f_col2.text_input("İsim / Açıklama içinde ara", "")
-
+        c1, c2 = st.columns([2, 2])
+        cat_filter = c1.selectbox("Kategori Filtresi", ["Tümü", *sorted(df["category_path"].unique().tolist())])
+        text_filter = c2.text_input("İsim / Açıklama içinde ara", "")
         view_df = df.copy()
         if cat_filter != "Tümü":
             view_df = view_df[view_df["category_path"] == cat_filter]
@@ -559,173 +505,27 @@ def main() -> None:
                 view_df["name"].str.lower().str.contains(q_low)
                 | view_df["description"].str.lower().str.contains(q_low)
             ]
-
         st.write(f"Eşleşen model: **{len(view_df)}** (ilk 30 gösteriliyor)")
         cols = st.columns(3)
         for idx, (_, row) in enumerate(view_df.head(30).iterrows()):
             with cols[idx % 3]:
                 with st.container(border=True):
                     if row["images_list"]:
-                        st.image(row["images_list"][0], use_container_width=True)
+                        st.image(row["images_list"][0], width="stretch")
                     st.markdown(f"**{row['name']}**")
-                    st.caption(f"ID: `{row['product_id']}` | {row['color']} | {row['price']} TL")
+                    st.caption(f"ID: `{row['product_id']}` | {row['color']} | {row['price']} {row['currency']}")
                     st.caption(row["category_path"])
-                    with st.expander("Detay"):
-                        st.write(row["description"])
-                        st.write("**Kumaş:**", row["fabric"])
 
+    # ---------------- TAB 4: Minimalist Stage-1 Evaluation Dashboard ----------------
     with tab_eval:
-        if not golden:
-            st.info("Henüz kayıtlı test sorgusu yok. 'Canlı Arama & Etiketleme' sekmesinden ekleyebilirsin.")
-        else:
-            id_to_name = dict(zip(df["product_id"], df["name"]))
-            for i, g in enumerate(golden):
-                c1, c2 = st.columns([5, 1])
-                names_str = ", ".join(f"{pid} ({id_to_name.get(pid, '?')[:30]})" for pid in g["expected_ids"])
-                c1.write(f"**{i+1}.** `{g['query']}` → {names_str}")
-                if c2.button("Sil", key=f"del_{i}"):
-                    golden.pop(i)
-                    save_golden_set(golden)
-                    st.rerun()
-
-            st.divider()
-            c_btn1, c_btn2 = st.columns(2)
-            run_compare = c_btn1.button("📊 Tüm Yöntemleri Yan Yana Kıyasla", type="primary", use_container_width=True)
-            run_grid = c_btn2.button("📈 Hiperparametre Optimizasyonu (Grafik)", use_container_width=True)
-
-            if run_compare:
-                comp_rows = []
-                eval_configs = [
-                    ("Sadece Embedding", "Embedding", "balanced", RERANKER_MODELS[0]),
-                    ("Sadece BM25", "BM25", "balanced", RERANKER_MODELS[0]),
-                    (f"Hybrid (Lineer β={beta})", "Linear", "balanced", RERANKER_MODELS[0]),
-                    (f"Sabit RRF (0.50/0.50, k={rrf_k})", "RRF", "balanced", RERANKER_MODELS[0]),
-                    (f"Weighted RRF (Otomatik, k={rrf_k})", "RRF", "auto", RERANKER_MODELS[0]),
-                ]
-                if reranker_id != RERANKER_MODELS[0]:
-                    eval_configs.append(
-                        (f"{method} + {reranker_id.split('/')[-1]} (Top-{rerank_top_n})", method, rrf_mode, reranker_id)
-                    )
-
-                for label, m_name, m_rrf_mode, m_rerank in eval_configs:
-                    metrics, _ = score_golden_set(
-                        golden,
-                        m_name,
-                        beta,
-                        rrf_k,
-                        model,
-                        doc_embs,
-                        bm25,
-                        rrf_mode=m_rrf_mode,
-                        manual_w_emb=manual_w_emb,
-                        reranker_id=m_rerank,
-                        rerank_top_n=rerank_top_n,
-                    )
-                    comp_rows.append({"Yöntem": label, **metrics})
-
-                st.subheader("Yöntem Karşılaştırması")
-                st.dataframe(pd.DataFrame(comp_rows), use_container_width=True)
-
-                _, active_details = score_golden_set(
-                    golden,
-                    method,
-                    beta,
-                    rrf_k,
-                    model,
-                    doc_embs,
-                    bm25,
-                    rrf_mode=rrf_mode,
-                    manual_w_emb=manual_w_emb,
-                    reranker_id=reranker_id,
-                    rerank_top_n=rerank_top_n,
-                )
-                st.subheader(f"Sorgu Bazlı Detay ({method} / {rrf_mode})")
-                st.dataframe(pd.DataFrame(active_details), use_container_width=True)
-
-            if run_grid:
-                with st.spinner("Lineer, Sabit RRF ve Weighted RRF için hiperparametreler taranıyor..."):
-                    lin_df, rrf_df, k_vals, w_vals = run_hyperparameter_grid_search(
-                        golden, df, model, doc_embs, bm25
-                    )
-
-                best_lin = lin_df.sort_values(["Combined", "Recall@10", "MRR@5"], ascending=False).iloc[0]
-                fixed_rrf_df = rrf_df[rrf_df["w_emb"] == 0.50].copy()
-                best_fixed = fixed_rrf_df.sort_values(["Combined", "Recall@10", "MRR@5"], ascending=False).iloc[0]
-                best_wrrf = rrf_df.sort_values(["Combined", "Recall@10", "MRR@5"], ascending=False).iloc[0]
-
-                st.subheader("🏆 En Optimum Hiperparametreler")
-                opt_table = pd.DataFrame([
-                    {
-                        "Yöntem": "Hybrid Lineer",
-                        "Optimum Parametre": f"β = {best_lin['beta']:.2f} (BM25 = {1 - best_lin['beta']:.2f})",
-                        "Recall@10": round(float(best_lin["Recall@10"]), 4),
-                        "MRR@5": round(float(best_lin["MRR@5"]), 4),
-                        "Top1_Acc": round(float(best_lin["Top1_Acc"]), 4),
-                    },
-                    {
-                        "Yöntem": "Sabit RRF (0.50 / 0.50)",
-                        "Optimum Parametre": f"k = {int(best_fixed['k'])}",
-                        "Recall@10": round(float(best_fixed["Recall@10"]), 4),
-                        "MRR@5": round(float(best_fixed["MRR@5"]), 4),
-                        "Top1_Acc": round(float(best_fixed["Top1_Acc"]), 4),
-                    },
-                    {
-                        "Yöntem": "Weighted RRF",
-                        "Optimum Parametre": f"w_emb = {best_wrrf['w_emb']:.2f}, w_bm25 = {best_wrrf['w_bm25']:.2f}, k = {int(best_wrrf['k'])}",
-                        "Recall@10": round(float(best_wrrf["Recall@10"]), 4),
-                        "MRR@5": round(float(best_wrrf["MRR@5"]), 4),
-                        "Top1_Acc": round(float(best_wrrf["Top1_Acc"]), 4),
-                    },
-                ])
-                st.dataframe(opt_table, use_container_width=True)
-
-                fig, axes = plt.subplots(1, 3, figsize=(17, 4.8))
-                fig.suptitle(f"Hiperparametre Optimizasyonu ({len(golden)} Sorgu)", fontsize=12, fontweight="bold")
-
-                # 1) Lineer beta değişimi
-                axes[0].plot(lin_df["beta"], lin_df["Recall@10"], "-o", markersize=4, label="Recall@10")
-                axes[0].plot(lin_df["beta"], lin_df["MRR@5"], "-s", markersize=4, label="MRR@5")
-                axes[0].plot(lin_df["beta"], lin_df["Top1_Acc"], "--^", markersize=4, label="Top1_Acc")
-                axes[0].axvline(best_lin["beta"], color="red", linestyle=":", label=f"Optimum β={best_lin['beta']:.2f}")
-                axes[0].set_title("Lineer: β (Embedding Ağırlığı)")
-                axes[0].set_xlabel("β")
-                axes[0].set_ylabel("Skor")
-                axes[0].grid(True, alpha=0.3)
-                axes[0].legend(fontsize=8)
-
-                # 2) Sabit RRF k değişimi
-                axes[1].plot(fixed_rrf_df["k"], fixed_rrf_df["Recall@10"], "-o", markersize=5, label="Recall@10")
-                axes[1].plot(fixed_rrf_df["k"], fixed_rrf_df["MRR@5"], "-s", markersize=5, label="MRR@5")
-                axes[1].plot(fixed_rrf_df["k"], fixed_rrf_df["Top1_Acc"], "--^", markersize=5, label="Top1_Acc")
-                axes[1].axvline(best_fixed["k"], color="red", linestyle=":", label=f"Optimum k={int(best_fixed['k'])}")
-                axes[1].set_title("Sabit RRF (0.50/0.50): k Sabiti")
-                axes[1].set_xlabel("k")
-                axes[1].set_ylabel("Skor")
-                axes[1].grid(True, alpha=0.3)
-                axes[1].legend(fontsize=8)
-
-                # 3) Weighted RRF Heatmap (w_emb vs k)
-                piv = rrf_df.pivot(index="k", columns="w_emb", values="Combined")
-                im = axes[2].imshow(piv.values, origin="lower", aspect="auto", cmap="viridis")
-                axes[2].set_yticks(range(len(k_vals)))
-                axes[2].set_yticklabels(k_vals)
-                axes[2].set_xticks(range(0, len(w_vals), 4))
-                axes[2].set_xticklabels([f"{w_vals[i]:.1f}" for i in range(0, len(w_vals), 4)])
-                opt_ki = k_vals.index(int(best_wrrf["k"]))
-                opt_wi = int(np.argmin(np.abs(w_vals - float(best_wrrf["w_emb"]))))
-                axes[2].scatter(
-                    [opt_wi], [opt_ki], color="red", marker="*", s=180,
-                    label=f"Opt: w={best_wrrf['w_emb']:.2f}, k={int(best_wrrf['k'])}",
-                )
-                axes[2].set_title("Weighted RRF: (Recall@10 + MRR@5)/2")
-                axes[2].set_xlabel("w_emb (w_bm25 = 1 - w_emb)")
-                axes[2].set_ylabel("k")
-                axes[2].legend(loc="lower left", fontsize=8)
-                fig.colorbar(im, ax=axes[2], fraction=0.046, pad=0.04)
-
-                plt.tight_layout()
-                st.pyplot(fig)
-                plt.close(fig)
+        render_eval_dashboard(
+            golden,
+            df_by_id,
+            db_cfg,
+            active_retrieval_url,
+            GOLDEN_PATH,
+            _save_json_list,
+        )
 
 
 if __name__ == "__main__":

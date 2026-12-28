@@ -5,14 +5,14 @@ This directory is dedicated to retrieval quality evaluation, model comparisons, 
 ## Folder Structure
 
 - **[retrieval-eval/](retrieval-eval/explorer_app.py):**
-  - `explorer_app.py`: Streamlit UI comparing `Embedding`, `BM25`, `Weighted RRF`, and `Cross-Encoder` (`Trendyol/TY-ecomm-asure-relevance`, `BAAI/bge-reranker-v2-m3`) over `archive/shared/data/koton_models.csv`, plus `golden_queries.json` (`Recall@10`, `MRR@5`) evaluation.
+  - Modular live PostgreSQL (`catalogdb`) + `Retrieval.API` evaluation workbench (`core/`: `db_search.py`, `metrics.py`, `fusion.py`, `rerank_eval.py`, `blind_ab.py`; `ui/`: `eval_dashboard.py`, `stage1_tabs.py`, `rerank_tab.py`, `ab_tab.py`) with **`explorer_app.py`** as the single Streamlit entrypoint:
+    - Live **Min-Max RSF** search (`balanced α=0.55`, `exact α=0.35`, `semantic α=0.75`) + `Cross-Encoder` reranking
+    - 51-query 5-Fold CV Stage-1 comparison (`Weighted RRF`, `Min-Max RSF`, `DBSF 3σ`, `CombMNZ` over `PG FTS OR+GIN` & `BM25Okapi`)
+    - Stage-2 Cross-Encoder Reranker evaluation with pointwise disk caching & `Top-N` Pareto curves
+    - Open side-by-side & optional blind A/B comparison with persistent vote logging (`results/blind_ab_votes.json`)
   - Launch from repo root:
     ```bash
-    archive/.venv/bin/python -m streamlit run research/retrieval-eval/explorer_app.py
-    ```
-  - CPU-only fallback (when `Retrieval.API` already occupies GPU VRAM):
-    ```bash
-    CUDA_VISIBLE_DEVICES="" archive/.venv/bin/python -m streamlit run research/retrieval-eval/explorer_app.py
+    archive/.venv/bin/python -m streamlit run research/retrieval-eval/explorer_app.py --server.port 8503
     ```
 - **[vision/](vision/app.py):**
   - `app.py`: Streamlit VLM clothing analysis UI powered by NVIDIA NIM (reads `NVIDIA_API_KEY` from `research/vision/.env`).

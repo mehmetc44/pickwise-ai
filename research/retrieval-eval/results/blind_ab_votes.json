@@ -1,0 +1,14 @@
+[
+  {
+    "voted_at": "2026-12-28T11:47:09.449400+00:00",
+    "pair_key": "rrf_vs_rsf_stage1",
+    "top_n": 0,
+    "query": "klasik sade zamansız erkek triko kazak",
+    "bucket": "semantic",
+    "is_live": false,
+    "left_method": "rrf",
+    "right_method": "rsf",
+    "choice": "right",
+    "winner_method": "rsf"
+  }
+]
