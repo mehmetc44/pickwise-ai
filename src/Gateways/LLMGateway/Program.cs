@@ -22,6 +22,8 @@ builder.Services.AddHttpClient<LlmProxyService>(client =>
 .RemoveAllResilienceHandlers()
 .AddStandardResilienceHandler(options =>
 {
+    options.Retry.MaxRetryAttempts = 1;
+    options.Retry.Delay = TimeSpan.FromMilliseconds(300);
     options.AttemptTimeout.Timeout = TimeSpan.FromSeconds(60);
     options.TotalRequestTimeout.Timeout = TimeSpan.FromSeconds(120);
     options.CircuitBreaker.SamplingDuration = TimeSpan.FromSeconds(120);

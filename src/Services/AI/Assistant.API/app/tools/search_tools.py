@@ -12,6 +12,7 @@ from app.helpers.filter_normalizer import (
     normalize_search_mode,
     normalize_size,
 )
+from app.helpers.product_aliases import get_alias_map
 from app.helpers.product_formatter import compact_product, compact_product_details
 
 logger = logging.getLogger("uvicorn.error")
@@ -32,6 +33,39 @@ async def _post_search(payload: dict) -> list[dict]:
             return response.json()
 
 
+def _assign_aliases_to_products(products: list[dict]) -> list[dict]:
+    alias_map = get_alias_map()
+    if alias_map is None:
+        return products
+    out: list[dict] = []
+    for p in products:
+        pid = str(p.get("id") or "").strip()
+        if pid:
+            p = {**p, "id": alias_map.register(pid)}
+        out.append(p)
+    return out
+
+
+def _assign_aliases_to_details(compact: dict) -> dict:
+    alias_map = get_alias_map()
+    if alias_map is None:
+        return compact
+    updated = {k: v for k, v in compact.items() if k != "modelGroupId"}
+    pid = str(updated.get("id") or "").strip()
+    if pid:
+        updated["id"] = alias_map.register(pid)
+    if isinstance(updated.get("variants"), list):
+        new_variants: list[dict] = []
+        for var in updated["variants"]:
+            if isinstance(var, dict):
+                vpid = str(var.get("productId") or "").strip()
+                if vpid:
+                    var = {**var, "productId": alias_map.register(vpid)}
+                new_variants.append(var)
+        updated["variants"] = new_variants
+    return updated
+
+
 def _filter_and_compact(
     raw_products: list[dict],
     *,
@@ -44,7 +78,7 @@ def _filter_and_compact(
         if allow_kids
         else [p for p in raw_products if not is_kids_product(p)]
     )
-    return [compact_product(p) for p in filtered[:limit]]
+    return _assign_aliases_to_products([compact_product(p) for p in filtered[:limit]])
 
 
 def _summarize_products(products: list[dict]) -> list[tuple]:
@@ -238,25 +272,27 @@ async def get_product_details(product_id: str) -> dict:
     """Ürünün renk varyantlarını, bedenlerini, fiyatını ve stoğunu getirir.
 
     Args:
-        product_id: Ürün ID'si.
+        product_id: Ürün kısa kodu (örn. P1) veya ID'si.
     """
-    clean_id = (product_id or "").strip()
+    raw_id = (product_id or "").strip()
+    alias_map = get_alias_map()
+    clean_id = alias_map.resolve(raw_id) if alias_map is not None else raw_id
     if not clean_id:
         return {"found": False, "error": "Geçerli bir ürün ID'si belirtilmedi."}
 
     try:
-        logger.info("Tool get_product_details req | product_id=%r", clean_id)
+        logger.info("Tool get_product_details req | product_id=%r (raw=%r)", clean_id, raw_id)
         async with httpx.AsyncClient(timeout=15.0) as client:
             response = await client.get(f"{settings.catalog_api_url}/products/{clean_id}")
             if response.status_code == 404:
                 logger.info("Tool get_product_details res | product_id=%r | found=False (404)", clean_id)
                 return {
                     "found": False,
-                    "product_id": clean_id,
-                    "error": f"'{clean_id}' katalogda bulunamadı.",
+                    "product_id": raw_id,
+                    "error": f"'{raw_id}' katalogda bulunamadı.",
                 }
             response.raise_for_status()
-            compact = compact_product_details(response.json())
+            compact = _assign_aliases_to_details(compact_product_details(response.json()))
             logger.info(
                 "Tool get_product_details res | product_id=%r | found=True | name=%r | fabric=%r | variants=%s",
                 clean_id,

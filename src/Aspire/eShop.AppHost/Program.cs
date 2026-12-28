@@ -34,6 +34,7 @@ var retrievalApi = builder.AddExecutable(
     .WithExternalHttpEndpoints();
 
 var llmGateway = builder.AddProject("llm-gateway", "../../Gateways/LLMGateway/LLMGateway.csproj")
+                        .WithEnvironment("GOOGLE_API_KEY", Environment.GetEnvironmentVariable("GOOGLE_API_KEY") ?? "")
                         .WithEnvironment("OPENROUTER_API_KEY", Environment.GetEnvironmentVariable("OPENROUTER_API_KEY") ?? "")
                         .WithEnvironment("DEEPSEEK_API_KEY", Environment.GetEnvironmentVariable("DEEPSEEK_API_KEY") ?? "")
                         .WithEnvironment("NVIDIA_API_KEY", Environment.GetEnvironmentVariable("NVIDIA_API_KEY") ?? "");

@@ -15,4 +15,6 @@ def get_llm(
         base_url=settings.llm_gateway_url,
         temperature=temperature,
         max_tokens=max_tokens,
+        # Retries and provider fallbacks are owned centrally by LLMGateway
+        max_retries=0,
     )

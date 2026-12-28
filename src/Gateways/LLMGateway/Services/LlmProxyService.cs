@@ -5,11 +5,16 @@ using System.Net.Http.Headers;
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using System.Text.RegularExpressions;
 using LLMGateway.Options;
 using Microsoft.Extensions.Options;
 
 public class LlmProxyService
 {
+    private static readonly Regex ThoughtBlockRegex = new(
+        @"<thought>.*?</thought>|<think>.*?</think>|<\|channel>thought.*?<channel\|>",
+        RegexOptions.Singleline | RegexOptions.IgnoreCase | RegexOptions.Compiled);
+
     private readonly HttpClient _httpClient;
     private readonly LlmGatewayOptions _options;
     private readonly ILogger<LlmProxyService> _logger;
@@ -57,6 +62,14 @@ public class LlmProxyService
             var clonedPayload = (JsonObject)payload.DeepClone();
             clonedPayload["model"] = target.Model;
 
+            // Gemma 4 on Google AI Studio cannot fully disable thinking; minimize depth to cut latency
+            if (target.Provider.Equals("google", StringComparison.OrdinalIgnoreCase) &&
+                target.Model.Contains("gemma-4", StringComparison.OrdinalIgnoreCase) &&
+                !clonedPayload.ContainsKey("reasoning_effort"))
+            {
+                clonedPayload["reasoning_effort"] = "minimal";
+            }
+
             var endpoint = $"{provider.BaseUrl.TrimEnd('/')}/chat/completions";
             using var req = new HttpRequestMessage(HttpMethod.Post, endpoint)
             {
@@ -76,9 +89,10 @@ public class LlmProxyService
 
                 var resp = await _httpClient.SendAsync(req, completionOption, cancellationToken);
 
-                if ((int)resp.StatusCode == 429 || (int)resp.StatusCode >= 500)
+                var statusCode = (int)resp.StatusCode;
+                if (statusCode == 402 || statusCode == 429 || statusCode >= 500)
                 {
-                    lastStatusCode = (int)resp.StatusCode;
+                    lastStatusCode = statusCode;
                     lastErrorBody = await resp.Content.ReadAsStringAsync(cancellationToken);
                     _logger.LogWarning(
                         "Provider {Provider} ({Model}) returned HTTP {Status} in {ElapsedMs}ms; trying fallback if available.",
@@ -90,6 +104,10 @@ public class LlmProxyService
                 if (!resp.IsSuccessStatusCode)
                 {
                     var errBody = await resp.Content.ReadAsStringAsync(cancellationToken);
+                    var snippet = errBody.Length > 400 ? errBody[..400] : errBody;
+                    _logger.LogWarning(
+                        "Provider {Provider} ({Model}) returned HTTP {Status} in {ElapsedMs}ms: {Error}",
+                        target.Provider, target.Model, (int)resp.StatusCode, sw.ElapsedMilliseconds, snippet);
                     resp.Dispose();
                     return Results.Content(errBody, "application/json", Encoding.UTF8, (int)resp.StatusCode);
                 }
@@ -114,6 +132,7 @@ public class LlmProxyService
                 var jsonText = await resp.Content.ReadAsStringAsync(cancellationToken);
                 resp.Dispose();
 
+                jsonText = StripThoughtBlocksFromResponse(jsonText);
                 LogUsage(requestedModel, target, sw.ElapsedMilliseconds, jsonText);
                 return Results.Content(jsonText, "application/json", Encoding.UTF8, (int)resp.StatusCode);
             }
@@ -150,6 +169,55 @@ public class LlmProxyService
         return string.IsNullOrWhiteSpace(provider.ApiKeyEnv)
             ? null
             : Environment.GetEnvironmentVariable(provider.ApiKeyEnv);
+    }
+
+    private static string StripThoughtBlocksFromResponse(string jsonText)
+    {
+        if (!jsonText.Contains("<thought", StringComparison.OrdinalIgnoreCase) &&
+            !jsonText.Contains("<think", StringComparison.OrdinalIgnoreCase) &&
+            !jsonText.Contains("<|channel>thought", StringComparison.OrdinalIgnoreCase))
+        {
+            return jsonText;
+        }
+
+        try
+        {
+            var root = JsonNode.Parse(jsonText);
+            var choices = root?["choices"] as JsonArray;
+            if (choices is null)
+            {
+                return jsonText;
+            }
+
+            var modified = false;
+            foreach (var choice in choices)
+            {
+                var message = choice?["message"] as JsonObject;
+                if (message?["content"] is not JsonValue val || !val.TryGetValue<string>(out var content))
+                {
+                    continue;
+                }
+
+                var cleaned = ThoughtBlockRegex.Replace(content, string.Empty).Trim();
+                if (string.Equals(cleaned, content, StringComparison.Ordinal))
+                {
+                    continue;
+                }
+
+                var hasToolCalls = message["tool_calls"] is JsonArray tc && tc.Count > 0;
+                if (!string.IsNullOrEmpty(cleaned) || hasToolCalls)
+                {
+                    message["content"] = cleaned;
+                    modified = true;
+                }
+            }
+
+            return modified ? root!.ToJsonString() : jsonText;
+        }
+        catch (JsonException)
+        {
+            return jsonText;
+        }
     }
 
     private void LogUsage(string alias, RouteTarget target, long elapsedMs, string jsonText)

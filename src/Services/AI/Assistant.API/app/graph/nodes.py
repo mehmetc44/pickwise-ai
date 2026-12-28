@@ -9,7 +9,8 @@ from app.config import settings
 from app.graph.state import State
 from app.helpers.catalog_categories import get_catalog_categories
 from app.helpers.catalog_colors import get_catalog_colors
-from app.helpers.reply_parser import extract_product_ids
+from app.helpers.product_aliases import ProductAliasMap, reset_alias_map, set_alias_map
+from app.helpers.reply_parser import extract_product_ids, strip_thought_blocks
 from app.prompts.shopping_prompt import SHOPPING_SYSTEM_PROMPT
 
 logger = logging.getLogger("uvicorn.error")
@@ -26,14 +27,18 @@ def _trim_history(messages: list[BaseMessage]) -> list[BaseMessage]:
     return list(messages)
 
 
-def _format_shown_products_note(shown: list[dict]) -> str:
+def _format_shown_products_note(shown: list[dict], alias_map: ProductAliasMap) -> str:
     lines: list[str] = []
     for item in shown:
         if not isinstance(item, dict):
             continue
-        parts = [
+        raw_id = str(item.get("id") or "").strip()
+        if not raw_id:
+            continue
+        alias = alias_map.register(raw_id)
+        parts = [alias] + [
             str(item[k]).strip()
-            for k in ("id", "name", "gender", "category", "color")
+            for k in ("name", "gender", "category", "color")
             if item.get(k) not in (None, "", [])
         ]
         if item.get("price") not in (None, ""):
@@ -45,18 +50,21 @@ def _format_shown_products_note(shown: list[dict]) -> str:
     return "[Gösterilen ürünler:\n" + "\n".join(lines) + "\n]" if lines else ""
 
 
-def _format_history_messages(messages: list[BaseMessage]) -> list[BaseMessage]:
-    """Inject shown-product metadata into copied AIMessages without mutating stored checkpoints."""
+def _format_history_messages(messages: list[BaseMessage], alias_map: ProductAliasMap) -> list[BaseMessage]:
+    """Inject aliased shown-product metadata into copied AIMessages without mutating stored checkpoints."""
     formatted: list[BaseMessage] = []
     for msg in _trim_history(messages):
         if isinstance(msg, AIMessage):
+            clean_content, _ = extract_product_ids(str(msg.content or ""))
             shown = (msg.additional_kwargs or {}).get("shown_products")
             if isinstance(shown, list) and shown:
-                note = _format_shown_products_note(shown)
+                note = _format_shown_products_note(shown, alias_map)
                 if note:
-                    content = f"{msg.content}\n{note}" if msg.content else note
+                    content = f"{clean_content}\n{note}" if clean_content else note
                     formatted.append(AIMessage(content=content, name=msg.name))
                     continue
+            formatted.append(AIMessage(content=clean_content, name=msg.name))
+            continue
         formatted.append(msg)
     return formatted
 
@@ -82,8 +90,8 @@ def route_entry(state: State) -> str:
     return "vision_agent" if state.get("image") else "shopping_agent"
 
 
-async def _build_shopping_messages(state: State) -> list[BaseMessage]:
-    """Prepend a single SystemMessage with live catalog colors, categories, and optional vision analysis."""
+async def _build_shopping_messages(state: State, alias_map: ProductAliasMap) -> list[BaseMessage]:
+    """Prepend a single SystemMessage with live catalog metadata and attach vision analysis to the active user turn."""
     colors, categories = await asyncio.gather(
         get_catalog_colors(),
         get_catalog_categories(),
@@ -93,20 +101,36 @@ async def _build_shopping_messages(state: State) -> list[BaseMessage]:
         f"Renkler: {', '.join(colors)}",
         f"Kategoriler: {', '.join(categories)}",
     ]
+    history = _format_history_messages(state["messages"], alias_map)
+
     vision_analysis = state.get("vision_analysis")
     if vision_analysis:
-        system_parts.append(f"Görsel analizi:\n{vision_analysis}")
+        vision_block = f"[Kullanıcının bu mesajla yüklediği görselin analizi:\n{vision_analysis}\n]"
+        attached = False
+        for idx in range(len(history) - 1, -1, -1):
+            msg = history[idx]
+            if isinstance(msg, HumanMessage):
+                base_text = str(msg.content).strip()
+                new_content = f"{base_text}\n\n{vision_block}" if base_text else vision_block
+                history[idx] = HumanMessage(content=new_content, name=msg.name)
+                attached = True
+                break
+        if not attached:
+            history.append(HumanMessage(content=vision_block))
 
     system_msg = SystemMessage(content="\n\n".join(system_parts))
-    return [system_msg, *_format_history_messages(state["messages"])]
+    return [system_msg, *history]
 
 
 def _compact_entry(data: dict) -> dict:
     return {k: v for k, v in data.items() if v not in (None, "", [], {})}
 
 
-def _extract_tool_products(result_messages: list[BaseMessage]) -> tuple[dict[str, dict], bool]:
-    """Collect grounded products keyed by ID from this turn's tool outputs."""
+def _extract_tool_products(
+    result_messages: list[BaseMessage],
+    alias_map: ProductAliasMap,
+) -> tuple[dict[str, dict], bool]:
+    """Collect grounded products keyed by REAL catalog ID from this turn's tool outputs."""
     by_id: dict[str, dict] = {}
     has_search = False
 
@@ -126,8 +150,9 @@ def _extract_tool_products(result_messages: list[BaseMessage]) -> tuple[dict[str
 
         if isinstance(data.get("products"), list):
             for p in data["products"]:
-                if not isinstance(p, dict) or not (pid := str(p.get("id") or "").strip()):
+                if not isinstance(p, dict) or not (raw_pid := str(p.get("id") or "").strip()):
                     continue
+                pid = alias_map.resolve(raw_pid)
                 has_search = True
                 by_id[pid] = _compact_entry({
                     "id": pid,
@@ -149,7 +174,8 @@ def _extract_tool_products(result_messages: list[BaseMessage]) -> tuple[dict[str
             for var in prod.get("variants") or []:
                 if not isinstance(var, dict) or str(var.get("availability") or "").strip().lower() == "outofstock":
                     continue
-                if pid := str(var.get("productId") or "").strip():
+                if raw_pid := str(var.get("productId") or "").strip():
+                    pid = alias_map.resolve(raw_pid)
                     by_id[pid] = _compact_entry({"id": pid, **base, "color": var.get("color"), "price": var.get("price")})
 
     return by_id, has_search
@@ -182,19 +208,28 @@ def _filter_valid_product_ids(
     tool_products: dict[str, dict],
     has_search: bool,
     history_ids: set[str],
+    alias_map: ProductAliasMap,
 ) -> tuple[str, list[str]]:
-    """Keep only emitted [PRODUCT_IDS: ...] that exist in valid IDs (strict turn-scoped on search)."""
-    clean_text, explicit_ids = extract_product_ids(raw_text)
-    if not explicit_ids:
+    """Resolve short aliases (P1, P2, ...) to real IDs and keep only valid ones."""
+    clean_text, explicit_tokens = extract_product_ids(raw_text)
+    if not explicit_tokens:
         return raw_text, []
 
     valid_ids = set(tool_products) if has_search else (set(tool_products) | history_ids)
-    kept = [pid for pid in explicit_ids if pid in valid_ids]
-    dropped = [pid for pid in explicit_ids if pid not in valid_ids]
-    if not dropped:
-        return raw_text, kept
+    kept: list[str] = []
+    seen: set[str] = set()
+    dropped: list[str] = []
+    for tok in explicit_tokens:
+        real_id = alias_map.resolve(tok)
+        if real_id in valid_ids:
+            if real_id not in seen:
+                seen.add(real_id)
+                kept.append(real_id)
+        else:
+            dropped.append(tok)
 
-    logger.warning("ShoppingAgent stripped invalid/stale product_ids=%s | valid=%s", dropped, sorted(valid_ids))
+    if dropped:
+        logger.warning("ShoppingAgent stripped invalid/stale product_ids=%s | valid=%s", dropped, sorted(valid_ids))
     return (f"{clean_text}\n[PRODUCT_IDS: {', '.join(kept)}]", kept) if kept else (clean_text, [])
 
 
@@ -219,33 +254,38 @@ async def vision_agent_node(state: State) -> dict:
 
 
 async def shopping_agent_node(state: State) -> dict:
-    """Run the central shopping & styling agent and clear consumed vision_analysis."""
-    shopping_messages = await _build_shopping_messages(state)
-    history_ids = _collect_history_product_ids(state["messages"])
-    history_shown = _collect_history_shown_products(state["messages"])
+    """Run the central shopping & styling agent with turn-scoped short product aliases (P1, P2, ...)."""
+    alias_map = ProductAliasMap()
+    token = set_alias_map(alias_map)
+    try:
+        shopping_messages = await _build_shopping_messages(state, alias_map)
+        history_ids = _collect_history_product_ids(state["messages"])
+        history_shown = _collect_history_shown_products(state["messages"])
 
-    result = await _shopping_agent.ainvoke({"messages": shopping_messages})
-    result_messages: list[BaseMessage] = result["messages"]
-    final_message = result_messages[-1]
-    model_name = (getattr(final_message, "response_metadata", None) or {}).get("model_name")
-    raw_text = str(final_message.content or "").strip()
-    tool_products, has_search = _extract_tool_products(result_messages)
-    tool_calls = [
-        (str(tc.get("name")), tc.get("args"))
-        for msg in result_messages if isinstance(msg, AIMessage)
-        for tc in (getattr(msg, "tool_calls", None) or [])
-    ]
+        result = await _shopping_agent.ainvoke({"messages": shopping_messages})
+        result_messages: list[BaseMessage] = result["messages"]
+        final_message = result_messages[-1]
+        model_name = (getattr(final_message, "response_metadata", None) or {}).get("model_name")
+        raw_text = strip_thought_blocks(str(final_message.content or ""))
+        tool_products, has_search = _extract_tool_products(result_messages, alias_map)
+        tool_calls = [
+            (str(tc.get("name")), tc.get("args"))
+            for msg in result_messages if isinstance(msg, AIMessage)
+            for tc in (getattr(msg, "tool_calls", None) or [])
+        ]
 
-    final_text, kept_ids = _filter_valid_product_ids(raw_text, tool_products, has_search, history_ids)
-    shown_products = [meta for pid in kept_ids if (meta := tool_products.get(pid) or history_shown.get(pid))]
+        final_text, kept_ids = _filter_valid_product_ids(raw_text, tool_products, has_search, history_ids, alias_map)
+        shown_products = [meta for pid in kept_ids if (meta := tool_products.get(pid) or history_shown.get(pid))]
 
-    logger.info(
-        "ShoppingAgent completed | model=%s | tool_calls=%s | tool_products=%d | final_ids=%s | reply_preview=%r",
-        model_name, tool_calls, len(tool_products), kept_ids, raw_text[:140],
-    )
-    ai_msg = AIMessage(
-        content=final_text,
-        name="shopping_agent",
-        additional_kwargs={"shown_products": shown_products} if shown_products else {},
-    )
-    return {"messages": [ai_msg], "vision_analysis": None}
+        logger.info(
+            "ShoppingAgent completed | model=%s | tool_calls=%s | tool_products=%d | final_ids=%s | reply_preview=%r",
+            model_name, tool_calls, len(tool_products), kept_ids, raw_text[:140],
+        )
+        ai_msg = AIMessage(
+            content=final_text,
+            name="shopping_agent",
+            additional_kwargs={"shown_products": shown_products} if shown_products else {},
+        )
+        return {"messages": [ai_msg], "vision_analysis": None}
+    finally:
+        reset_alias_map(token)

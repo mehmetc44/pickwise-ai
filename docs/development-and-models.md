@@ -42,7 +42,7 @@ volumes:
 ### 1. Centralized Secrets (`src/Aspire/eShop.AppHost/.env`)
 The **only** `.env` file under `src/` lives in `src/Aspire/eShop.AppHost/.env` (template: `.env.example`). `eShop.AppHost.csproj` copies `.env` to the build output directory (`PreserveNewest`) so `aspire run` works regardless of working directory. It holds all secrets:
 - `ConnectionStrings__catalog-db` (passed to `catalog-api`)
-- `OPENROUTER_API_KEY`, `DEEPSEEK_API_KEY`, `NVIDIA_API_KEY` (passed to `llm-gateway`)
+- `GOOGLE_API_KEY`, `OPENROUTER_API_KEY`, `DEEPSEEK_API_KEY`, `NVIDIA_API_KEY` (passed to `llm-gateway`)
 - `LANGCHAIN_API_KEY` (passed to `assistant-api` and `langgraph-studio` when non-empty)
 
 When running `Catalog.API` or `Assistant.API` standalone outside Aspire, both automatically fall back to loading `src/Aspire/eShop.AppHost/.env` if the corresponding environment variables are not already set.

@@ -3,6 +3,7 @@ from langchain_core.messages import HumanMessage, SystemMessage
 
 from app.agents.llm import get_llm
 from app.helpers.image_loader import to_image_data_url
+from app.helpers.reply_parser import strip_thought_blocks
 from app.prompts.vision_prompt import VISION_SYSTEM_PROMPT
 
 logger = logging.getLogger("uvicorn.error")
@@ -51,7 +52,7 @@ class VisionAgent:
                 used_reasoning = True
                 content = str(reasoning)
 
-        final_content = content.strip()
+        final_content = strip_thought_blocks(content)
         logger.info(
             "VisionAgent LLM | model=%s | content_len=%d | used_reasoning=%s",
             model_name,
