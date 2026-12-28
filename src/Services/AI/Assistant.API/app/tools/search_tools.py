@@ -87,7 +87,7 @@ async def search_products(
     """Katalogda ürün arar.
 
     Args:
-        query: Ürün, stil veya kumaş metni (cinsiyet, beden, fiyat ekleme).
+        query: Ürünü tanımlayan, istediğin ürünü bulmanı sağlayacak query. stil veya kumaş metni (cinsiyet, beden, fiyat ekleme).
         search_mode: Teknik kumaş/kesim için "exact", stil/ortam için "semantic", genel için "balanced".
         category: Katalog kategorilerinden eşleşen ad.
         colors: Katalog renklerinden eşleşen renkler.

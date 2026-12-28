@@ -18,7 +18,7 @@ class Settings(BaseSettings):
 
     # Search & reranking limits controlled via configuration, not by the LLM
     search_limit: int = 5
-    search_rerank_top_n: int = 20
+    search_rerank_top_n: int = 32
 
     model_config = SettingsConfigDict(
         env_file=str(_BASE_DIR / ".env"),

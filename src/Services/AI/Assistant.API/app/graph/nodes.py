@@ -1,7 +1,6 @@
 import asyncio
 import json
 import logging
-import re
 from langchain_core.messages import AIMessage, BaseMessage, HumanMessage, SystemMessage, ToolMessage
 
 from app.agents.shopping_agent import create_shopping_agent
@@ -18,22 +17,6 @@ logger = logging.getLogger("uvicorn.error")
 _vision_agent = VisionAgent()
 _shopping_agent = create_shopping_agent()
 
-_NEGATIVE_REPLY_MARKERS = (
-    "uygun ürün bulun",
-    "ürün bulunamadı",
-    "ürün bulamadım",
-    "sonuç bulunamadı",
-    "stokta yok",
-    "stokta bulunmuyor",
-    "stokta kalmadı",
-    "tükendi",
-    "kalmadı",
-    "mevcut değil",
-    "katalogda bulunamadı",
-)
-_WORD_RE = re.compile(r"[a-zçğıöşü0-9]+", re.IGNORECASE)
-_STOP_WORDS = {"ve", "ile", "için", "bir", "bu", "renk", "renkli", "ürün", "koton", "uzun", "kısa", "kollu"}
-
 
 def _trim_history(messages: list[BaseMessage]) -> list[BaseMessage]:
     """Keep only the most recent N messages to prevent token bloat in multi-turn chats."""
@@ -43,8 +26,42 @@ def _trim_history(messages: list[BaseMessage]) -> list[BaseMessage]:
     return list(messages)
 
 
+def _format_shown_products_note(shown: list[dict]) -> str:
+    lines: list[str] = []
+    for item in shown:
+        if not isinstance(item, dict):
+            continue
+        parts = [
+            str(item[k]).strip()
+            for k in ("id", "name", "gender", "category", "color")
+            if item.get(k) not in (None, "", [])
+        ]
+        if item.get("price") not in (None, ""):
+            parts.append(f"{item['price']} TL")
+        if item.get("fabric") not in (None, ""):
+            parts.append(str(item["fabric"]).strip())
+        if parts:
+            lines.append("- " + " | ".join(parts))
+    return "[Gösterilen ürünler:\n" + "\n".join(lines) + "\n]" if lines else ""
+
+
+def _format_history_messages(messages: list[BaseMessage]) -> list[BaseMessage]:
+    """Inject shown-product metadata into copied AIMessages without mutating stored checkpoints."""
+    formatted: list[BaseMessage] = []
+    for msg in _trim_history(messages):
+        if isinstance(msg, AIMessage):
+            shown = (msg.additional_kwargs or {}).get("shown_products")
+            if isinstance(shown, list) and shown:
+                note = _format_shown_products_note(shown)
+                if note:
+                    content = f"{msg.content}\n{note}" if msg.content else note
+                    formatted.append(AIMessage(content=content, name=msg.name))
+                    continue
+        formatted.append(msg)
+    return formatted
+
+
 def _build_vision_focus(messages: list[BaseMessage]) -> str:
-    """Build a focused analysis prompt from the latest user message."""
     latest_user_text = ""
     for msg in reversed(messages):
         if isinstance(msg, HumanMessage):
@@ -81,87 +98,64 @@ async def _build_shopping_messages(state: State) -> list[BaseMessage]:
         system_parts.append(f"Görsel analizi:\n{vision_analysis}")
 
     system_msg = SystemMessage(content="\n\n".join(system_parts))
-    return [system_msg, *_trim_history(state["messages"])]
+    return [system_msg, *_format_history_messages(state["messages"])]
 
 
-def _extract_tool_products(
-    result_messages: list[BaseMessage],
-) -> tuple[list[dict[str, str]], list[list[dict[str, str]]]]:
-    """Collect flat grounded products and per-search_products-call groups from this turn."""
-    collected: list[dict[str, str]] = []
-    search_groups: list[list[dict[str, str]]] = []
-    seen_ids: set[str] = set()
+def _compact_entry(data: dict) -> dict:
+    return {k: v for k, v in data.items() if v not in (None, "", [], {})}
+
+
+def _extract_tool_products(result_messages: list[BaseMessage]) -> tuple[dict[str, dict], bool]:
+    """Collect grounded products keyed by ID from this turn's tool outputs."""
+    by_id: dict[str, dict] = {}
+    has_search = False
 
     for msg in result_messages:
         if not isinstance(msg, ToolMessage):
             continue
-        raw_content = msg.content
-        if isinstance(raw_content, str):
+        raw = msg.content
+        if isinstance(raw, str):
             try:
-                data = json.loads(raw_content)
+                data = json.loads(raw)
             except json.JSONDecodeError:
                 continue
-        elif isinstance(raw_content, dict):
-            data = raw_content
         else:
-            continue
-
+            data = raw
         if not isinstance(data, dict):
             continue
 
-        products = data.get("products")
-        if isinstance(products, list):
-            group: list[dict[str, str]] = []
-            for p in products:
-                if not isinstance(p, dict):
+        if isinstance(data.get("products"), list):
+            for p in data["products"]:
+                if not isinstance(p, dict) or not (pid := str(p.get("id") or "").strip()):
                     continue
-                pid = str(p.get("id") or "").strip()
-                if not pid:
-                    continue
-                entry = {"id": pid, "name": str(p.get("name") or "").strip(), "source": "search"}
-                group.append(entry)
-                if pid not in seen_ids:
-                    seen_ids.add(pid)
-                    collected.append(entry)
-            if group:
-                search_groups.append(group)
-            continue
-
-        if data.get("found") and isinstance(data.get("product"), dict):
+                has_search = True
+                by_id[pid] = _compact_entry({
+                    "id": pid,
+                    "name": str(p.get("name") or "").strip(),
+                    "gender": p.get("gender"),
+                    "category": p.get("category"),
+                    "color": p.get("color"),
+                    "price": p.get("price"),
+                    "fabric": p.get("fabric"),
+                })
+        elif data.get("found") and isinstance(data.get("product"), dict):
             prod = data["product"]
-            pname = str(prod.get("name") or "").strip()
+            base = {
+                "name": str(prod.get("name") or "").strip(),
+                "gender": prod.get("gender"),
+                "category": prod.get("category"),
+                "fabric": prod.get("fabric"),
+            }
             for var in prod.get("variants") or []:
-                if not isinstance(var, dict):
+                if not isinstance(var, dict) or str(var.get("availability") or "").strip().lower() == "outofstock":
                     continue
-                avail = str(var.get("availability") or "").strip().lower()
-                if avail and avail == "outofstock":
-                    continue
-                pid = str(var.get("productId") or "").strip()
-                if pid and pid not in seen_ids:
-                    seen_ids.add(pid)
-                    collected.append({"id": pid, "name": pname, "source": "details"})
+                if pid := str(var.get("productId") or "").strip():
+                    by_id[pid] = _compact_entry({"id": pid, **base, "color": var.get("color"), "price": var.get("price")})
 
-    return collected, search_groups
-
-
-def _match_products_by_name(lower_text: str, tool_products: list[dict[str, str]]) -> list[str]:
-    matched: list[str] = []
-    for p in tool_products:
-        tokens = [
-            tok for tok in _WORD_RE.findall(p["name"].lower())
-            if len(tok) >= 4 and tok not in _STOP_WORDS
-        ]
-        if not tokens:
-            continue
-        hits = sum(1 for tok in set(tokens) if tok in lower_text)
-        needed = 2 if len(set(tokens)) >= 2 else 1
-        if hits >= needed:
-            matched.append(p["id"])
-    return matched[:4]
+    return by_id, has_search
 
 
 def _collect_history_product_ids(messages: list[BaseMessage]) -> set[str]:
-    """Collect valid product IDs previously mentioned in assistant history."""
     ids: set[str] = set()
     for msg in messages:
         if isinstance(msg, AIMessage) and msg.content:
@@ -170,97 +164,38 @@ def _collect_history_product_ids(messages: list[BaseMessage]) -> set[str]:
     return ids
 
 
-def _fill_missing_search_groups(
-    kept: list[str],
-    lower_text: str,
-    search_groups: list[list[dict[str, str]]],
-    max_total: int = 4,
-) -> list[str]:
-    """Recover one matching product from each search_products group not yet represented in kept."""
-    if not search_groups or any(marker in lower_text for marker in _NEGATIVE_REPLY_MARKERS):
-        return kept
-
-    kept_set = set(kept)
-    updated = list(kept)
-    for group in search_groups:
-        if len(updated) >= max_total:
-            break
-        group_ids = {p["id"] for p in group}
-        if kept_set & group_ids:
+def _collect_history_shown_products(messages: list[BaseMessage]) -> dict[str, dict]:
+    by_id: dict[str, dict] = {}
+    for msg in messages:
+        if not isinstance(msg, AIMessage):
             continue
-        matched = _match_products_by_name(lower_text, group)
-        candidate = matched[0] if matched else group[0]["id"]
-        if candidate not in kept_set:
-            updated.append(candidate)
-            kept_set.add(candidate)
-    return updated
+        for item in (msg.additional_kwargs or {}).get("shown_products") or []:
+            if isinstance(item, dict):
+                pid = str(item.get("id") or "").strip()
+                if pid:
+                    by_id[pid] = item
+    return by_id
 
 
-def _ensure_grounded_product_ids(
-    final_text: str,
-    tool_products: list[dict[str, str]],
-    history_ids: set[str] | None = None,
-    search_groups: list[list[dict[str, str]]] | None = None,
-) -> str:
-    """Validate emitted [PRODUCT_IDS: ...] against turn-scoped tool IDs and recover if missing."""
-    clean_text, explicit_ids = extract_product_ids(final_text)
-    if not tool_products:
-        return final_text
+def _filter_valid_product_ids(
+    raw_text: str,
+    tool_products: dict[str, dict],
+    has_search: bool,
+    history_ids: set[str],
+) -> tuple[str, list[str]]:
+    """Keep only emitted [PRODUCT_IDS: ...] that exist in valid IDs (strict turn-scoped on search)."""
+    clean_text, explicit_ids = extract_product_ids(raw_text)
+    if not explicit_ids:
+        return raw_text, []
 
-    has_search = any(p["source"] == "search" for p in tool_products)
-    # When new search_products calls ran this turn, NEVER allow stale IDs from previous turns.
-    valid_ids = (
-        {p["id"] for p in tool_products}
-        if has_search
-        else ({p["id"] for p in tool_products} | (history_ids or set()))
-    )
-    groups = search_groups or []
+    valid_ids = set(tool_products) if has_search else (set(tool_products) | history_ids)
+    kept = [pid for pid in explicit_ids if pid in valid_ids]
+    dropped = [pid for pid in explicit_ids if pid not in valid_ids]
+    if not dropped:
+        return raw_text, kept
 
-    if explicit_ids:
-        kept = [pid for pid in explicit_ids if pid in valid_ids]
-        dropped = [pid for pid in explicit_ids if pid not in valid_ids]
-        if not dropped:
-            return final_text
-        logger.warning(
-            "ShoppingAgent stripped stale/hallucinated product_ids=%s | valid=%s",
-            dropped,
-            sorted(valid_ids),
-        )
-        if kept:
-            kept = _fill_missing_search_groups(kept, clean_text.lower(), groups)
-            return f"{clean_text}\n[PRODUCT_IDS: {', '.join(kept)}]"
-        # All emitted IDs were stale/hallucinated — fall through to grounded recovery on clean_text
-        final_text = clean_text
-
-    lower_text = final_text.lower()
-
-    # 1) Explicit mention of returned IDs in prose
-    mentioned_ids = [p["id"] for p in tool_products if p["id"] in final_text]
-    if mentioned_ids:
-        recovered = _fill_missing_search_groups(mentioned_ids[:4], lower_text, groups)
-        return f"{final_text}\n[PRODUCT_IDS: {', '.join(recovered)}]"
-
-    # 2) Distinctive product-name matches in prose
-    name_matched = _match_products_by_name(lower_text, tool_products)
-    if name_matched:
-        recovered = _fill_missing_search_groups(name_matched, lower_text, groups)
-        return f"{final_text}\n[PRODUCT_IDS: {', '.join(recovered)}]"
-
-    # 3) Negative / out-of-stock / no-match responses must NOT attach cards
-    if any(marker in lower_text for marker in _NEGATIVE_REPLY_MARKERS):
-        return final_text
-
-    # 4) Fallback: one item per search group (for multi-call outfit turns) or top 3 search results
-    if len(groups) >= 2:
-        per_group = _fill_missing_search_groups([], lower_text, groups)
-        if per_group:
-            return f"{final_text}\n[PRODUCT_IDS: {', '.join(per_group)}]"
-
-    search_ids = [p["id"] for p in tool_products if p["source"] == "search"][:3]
-    if search_ids:
-        return f"{final_text}\n[PRODUCT_IDS: {', '.join(search_ids)}]"
-
-    return final_text
+    logger.warning("ShoppingAgent stripped invalid/stale product_ids=%s | valid=%s", dropped, sorted(valid_ids))
+    return (f"{clean_text}\n[PRODUCT_IDS: {', '.join(kept)}]", kept) if kept else (clean_text, [])
 
 
 async def vision_agent_node(state: State) -> dict:
@@ -268,18 +203,10 @@ async def vision_agent_node(state: State) -> dict:
     image_source = state.get("image")
     if not image_source:
         return {"vision_analysis": None}
-
-    focus = _build_vision_focus(state["messages"])
     try:
-        analysis = await _vision_agent.analyze(
-            image_source=image_source,
-            focus=focus,
-        )
+        analysis = await _vision_agent.analyze(image_source=image_source, focus=_build_vision_focus(state["messages"]))
         logger.info("VisionAgent analysis | len=%d | preview=%r", len(analysis), analysis[:160])
-        return {
-            "vision_analysis": analysis,
-            "image": None,
-        }
+        return {"vision_analysis": analysis, "image": None}
     except Exception as exc:
         logger.exception("VisionAgent failed: %s", exc)
         return {
@@ -295,49 +222,30 @@ async def shopping_agent_node(state: State) -> dict:
     """Run the central shopping & styling agent and clear consumed vision_analysis."""
     shopping_messages = await _build_shopping_messages(state)
     history_ids = _collect_history_product_ids(state["messages"])
+    history_shown = _collect_history_shown_products(state["messages"])
+
     result = await _shopping_agent.ainvoke({"messages": shopping_messages})
     result_messages: list[BaseMessage] = result["messages"]
     final_message = result_messages[-1]
-
     model_name = (getattr(final_message, "response_metadata", None) or {}).get("model_name")
     raw_text = str(final_message.content or "").strip()
-    if not raw_text:
-        extra = getattr(final_message, "additional_kwargs", None) or {}
-        has_reasoning = bool(extra.get("reasoning_content") or extra.get("reasoning"))
-        logger.warning(
-            "ShoppingAgent empty final reply | model=%s | has_reasoning=%s",
-            model_name,
-            has_reasoning,
-        )
-
-    tool_products, search_groups = _extract_tool_products(result_messages)
-    tool_calls_detail = [
+    tool_products, has_search = _extract_tool_products(result_messages)
+    tool_calls = [
         (str(tc.get("name")), tc.get("args"))
-        for msg in result_messages
-        if isinstance(msg, AIMessage)
+        for msg in result_messages if isinstance(msg, AIMessage)
         for tc in (getattr(msg, "tool_calls", None) or [])
     ]
 
-    _, raw_ids = extract_product_ids(raw_text)
-    final_text = _ensure_grounded_product_ids(
-        raw_text,
-        tool_products,
-        history_ids=history_ids,
-        search_groups=search_groups,
-    )
-    _, extracted_ids = extract_product_ids(final_text)
+    final_text, kept_ids = _filter_valid_product_ids(raw_text, tool_products, has_search, history_ids)
+    shown_products = [meta for pid in kept_ids if (meta := tool_products.get(pid) or history_shown.get(pid))]
 
     logger.info(
-        "ShoppingAgent completed | model=%s | tool_calls=%s | tool_products=%d | raw_ids=%s | final_ids=%s | reply_preview=%r",
-        model_name,
-        tool_calls_detail,
-        len(tool_products),
-        raw_ids,
-        extracted_ids,
-        raw_text[:140],
+        "ShoppingAgent completed | model=%s | tool_calls=%s | tool_products=%d | final_ids=%s | reply_preview=%r",
+        model_name, tool_calls, len(tool_products), kept_ids, raw_text[:140],
     )
-
-    return {
-        "messages": [AIMessage(content=final_text, name="shopping_agent")],
-        "vision_analysis": None,
-    }
+    ai_msg = AIMessage(
+        content=final_text,
+        name="shopping_agent",
+        additional_kwargs={"shown_products": shown_products} if shown_products else {},
+    )
+    return {"messages": [ai_msg], "vision_analysis": None}
